@@ -1,0 +1,1730 @@
+{
+ "note": "The 8 fewer products slopifc draws nothing for are not an improvement. IfcOpenShell hit a shorter time limit on one file, so it did not vote there.",
+ "created": "2026-12-19T14:36:09+00:00",
+ "slopifc": {
+  "version": "0.2.1",
+  "commit": "3fb635e826627f537be399bbb89b7bf60a3c961f",
+  "committed": "2026-12-19T18:55:18+08:00"
+ },
+ "machine": {
+  "os": "Windows-11-10.0.26300-SP0",
+  "cpu": "AMD RYZEN AI MAX+ 395 w/ Radeon 8060S",
+  "cores": 32,
+  "python": "3.13.7"
+ },
+ "engines": [
+  {
+   "name": "slopifc-python",
+   "label": "slopifc",
+   "language": "Python",
+   "slopifc": true,
+   "version": "0.2.1"
+  },
+  {
+   "name": "slopifc-native",
+   "label": "slopifc",
+   "language": "Native",
+   "slopifc": true,
+   "version": "0.2.1"
+  },
+  {
+   "name": "slopifc-cli",
+   "label": "slopifc",
+   "language": "Command line",
+   "slopifc": true,
+   "version": "0.2.1"
+  },
+  {
+   "name": "slopifc-wasm",
+   "label": "slopifc",
+   "language": "WebAssembly",
+   "slopifc": true,
+   "version": "0.2.1"
+  },
+  {
+   "name": "slopifc-dotnet",
+   "label": "slopifc",
+   "language": ".NET",
+   "slopifc": true,
+   "version": "0.2.1"
+  },
+  {
+   "name": "ifcopenshell",
+   "label": "IfcOpenShell",
+   "language": "Python",
+   "slopifc": false,
+   "version": "0.9.0.post1"
+  },
+  {
+   "name": "web-ifc",
+   "label": "web-ifc",
+   "language": "WebAssembly",
+   "slopifc": false,
+   "version": "0.0.81"
+  },
+  {
+   "name": "ifc-lite",
+   "label": "ifc-lite",
+   "language": "WebAssembly",
+   "slopifc": false,
+   "version": "parser 11.4.3, geometry 10.1.0, export 7.2.0"
+  },
+  {
+   "name": "xbim",
+   "label": "xBIM",
+   "language": ".NET",
+   "slopifc": false,
+   "version": "Essentials 6.1.605, Geometry 6.3.891-netcore"
+  }
+ ],
+ "corpora": [
+  {
+   "name": "buildingsmart-samples",
+   "repo": "https://github.com/buildingSMART/Certification-datasets",
+   "commit": "5030f652e85d3e679b392fcb38bfa3328d6d9f79",
+   "licence": "CC-BY-4.0",
+   "about": "Official sample scenes in IFC2X3, IFC4 and IFC4X3."
+  },
+  {
+   "name": "buildingsmart-rules",
+   "repo": "https://github.com/buildingSMART/ifc-gherkin-rules",
+   "commit": "981a20665ea362847b6e8c68d38038a32daef5ae",
+   "licence": "MIT",
+   "about": "Small files for the IFC Validation Service. Many are invalid on purpose."
+  },
+  {
+   "name": "buildingsmart-ids",
+   "repo": "https://github.com/buildingSMART/IDS",
+   "commit": "870f9c4e6e8f414e737b4d84ca1aa9b46fc6c8f3",
+   "licence": "CC-BY-ND-4.0",
+   "about": "IDS test cases. The file name starts with the expected verdict: pass, fail or invalid."
+  },
+  {
+   "name": "web-ifc-models",
+   "repo": "https://github.com/ThatOpen/engine_web-ifc",
+   "commit": "0512aca622faa8762675ba330f723c7c6221abea",
+   "licence": "MPL-2.0 repository; rights to individual models vary",
+   "about": "The real building and bridge models most IFC engines benchmark against."
+  },
+  {
+   "name": "web-ifc-fixtures",
+   "repo": "https://github.com/ThatOpen/engine_web-ifc",
+   "commit": "0512aca622faa8762675ba330f723c7c6221abea",
+   "licence": "MPL-2.0",
+   "about": "Small difficult geometry cases and malformed input."
+  }
+ ],
+ "data": {
+  "files": 1352,
+  "reference": "ifcopenshell",
+  "engines": {
+   "slopifc-python": {
+    "values": 15355241,
+    "unexplained": 0
+   },
+   "slopifc-native": {
+    "values": 15355241,
+    "unexplained": 0
+   },
+   "slopifc-cli": {
+    "values": 0,
+    "unexplained": 0
+   },
+   "slopifc-wasm": {
+    "values": 15355241,
+    "unexplained": 0
+   },
+   "slopifc-dotnet": {
+    "values": 15355241,
+    "unexplained": 0
+   },
+   "web-ifc": {
+    "values": 15355241,
+    "unexplained": 4
+   },
+   "ifc-lite": {
+    "values": 0,
+    "unexplained": 59
+   },
+   "xbim": {
+    "values": 15355219,
+    "unexplained": 2815
+   }
+  },
+  "refused": [
+   {
+    "by": "slopifc-wasm",
+    "opened_by": "slopifc-python",
+    "files": 4
+   }
+  ],
+  "explanations": [
+   {
+    "count": 3252,
+    "verdict": "convention",
+    "reason": "IfcOpenShell's `schema` shortens IFC4X3_ADD2 to IFC4X3. Both name ISO 16739-1:2024."
+   },
+   {
+    "count": 4594310,
+    "verdict": "convention",
+    "reason": "The same value in another notation. slopifc returns booleans and logicals as the file's letters T, F and U, IfcOpenShell as true, false and 'UNKNOWN'. IfcOpenShell returns binaries as a bit string, slopifc as bytes with a bit length."
+   },
+   {
+    "count": 2231,
+    "verdict": "open question",
+    "reason": "Invalid file: the attribute refers to an id that is not defined. IfcOpenShell returns null, or the list without that item, which hides the problem. slopifc's Python binding raises KeyError for the whole attribute, so the valid items of a list can't be read either; other bindings and engines return the id."
+   },
+   {
+    "count": 215,
+    "verdict": "convention",
+    "reason": "Invalid file: the value is not in the attribute's enumeration, or the attribute is not an enumeration. IfcOpenShell returns null, the other engine the value as written."
+   },
+   {
+    "count": 333,
+    "verdict": "convention",
+    "reason": "Invalid file: the record has more or fewer attributes than its schema. IfcOpenShell cuts or fills the list to the schema's length, the other engine returns the attributes as written."
+   },
+   {
+    "count": 642,
+    "verdict": "convention",
+    "reason": "Invalid file: it uses entity types its declared schema does not have. IfcOpenShell leaves them out, the other engine keeps them."
+   },
+   {
+    "count": 230,
+    "verdict": "convention",
+    "reason": "Follows from type-not-in-schema: IfcOpenShell left the entity out, so references to it become null or disappear from the list."
+   },
+   {
+    "count": 27,
+    "verdict": "other engine",
+    "reason": "IfcOpenShell only has IFC2X3, IFC4 and IFC4X3_ADD2, and refuses the interim schema names between them."
+   }
+  ]
+ },
+ "geometry": {
+  "files": 1352,
+  "votes": {
+   "agree": 36122,
+   "no majority": 7517,
+   "majority": 7351
+  },
+  "engines": {
+   "slopifc-python": {
+    "missing": 1511,
+    "reported": 1401,
+    "differs": 1231,
+    "extra": 4
+   },
+   "ifcopenshell": {
+    "missing": 34,
+    "reported": 0,
+    "differs": 368,
+    "extra": 0
+   },
+   "web-ifc": {
+    "missing": 0,
+    "reported": 0,
+    "differs": 1834,
+    "extra": 6
+   },
+   "ifc-lite": {
+    "missing": 7,
+    "reported": 0,
+    "differs": 230,
+    "extra": 314
+   },
+   "xbim": {
+    "missing": 79,
+    "reported": 0,
+    "differs": 2941,
+    "extra": 527
+   }
+  },
+  "explanations": [
+   {
+    "count": 4,
+    "verdict": "other engine",
+    "reason": "An IfcRightCircularCylinder or IfcRightCircularCone used directly as the body. slopifc and web-ifc draw it, with about the volume that follows from its radius and height (50.3 and 16.8 m3); the other engines draw nothing."
+   },
+   {
+    "count": 2,
+    "verdict": "other engine",
+    "reason": "The file has an IfcProjectLibrary beside its IfcProject. IfcOpenShell logs 'Not a single project or context in file' and 'Unable to detect unit information', then reads the millimetres as metres."
+   },
+   {
+    "count": 17881,
+    "verdict": "convention",
+    "reason": "The OBJ the command line program writes has more digits than the 32-bit vertices of the other bindings."
+   },
+   {
+    "count": 208,
+    "verdict": "convention",
+    "reason": "The command line program leaves out triangles without area and reports them (dropped_topology: zero_area_triangle). The other bindings keep them."
+   },
+   {
+    "count": 20,
+    "verdict": "convention",
+    "reason": "The structural analysis model, not a building part. slopifc and xbim leave it out, IfcOpenShell and web-ifc draw a flat face, ifc-lite gives it a thickness."
+   },
+   {
+    "count": 280,
+    "verdict": "convention",
+    "reason": "Light fixtures modelled as an IfcFaceBasedSurfaceModel, a set of faces and not a solid. The triangles and bounds are the same. slopifc and web-ifc keep the faces' direction as written, the other engines turn them, which changes the sum the bench takes as volume."
+   }
+  ]
+ },
+ "ids": {
+  "cases": 334,
+  "engines": {
+   "slopifc-python": 307,
+   "slopifc-wasm": 307,
+   "slopifc-dotnet": 307,
+   "ifcopenshell": 312
+  }
+ },
+ "roundtrip": {
+  "models": 134,
+  "engines": {
+   "slopifc-python": {
+    "reader": "ifcopenshell",
+    "preserved": 132,
+    "changed": 0,
+    "failed": 0,
+    "unreadable": 2
+   },
+   "slopifc-native": {
+    "reader": "ifcopenshell",
+    "preserved": 132,
+    "changed": 0,
+    "failed": 0,
+    "unreadable": 2
+   },
+   "slopifc-cli": {
+    "reader": "ifcopenshell",
+    "preserved": 132,
+    "changed": 0,
+    "failed": 0,
+    "unreadable": 2
+   },
+   "slopifc-wasm": {
+    "reader": "ifcopenshell",
+    "preserved": 132,
+    "changed": 0,
+    "failed": 0,
+    "unreadable": 2
+   },
+   "slopifc-dotnet": {
+    "reader": "ifcopenshell",
+    "preserved": 132,
+    "changed": 0,
+    "failed": 0,
+    "unreadable": 2
+   },
+   "ifcopenshell": {
+    "reader": "slopifc-python",
+    "preserved": 128,
+    "changed": 4,
+    "failed": 0,
+    "unreadable": 2
+   },
+   "web-ifc": {
+    "reader": "ifcopenshell",
+    "preserved": 132,
+    "changed": 0,
+    "failed": 0,
+    "unreadable": 2
+   },
+   "ifc-lite": {
+    "reader": "ifcopenshell",
+    "preserved": 132,
+    "changed": 0,
+    "failed": 0,
+    "unreadable": 2
+   },
+   "xbim": {
+    "reader": "ifcopenshell",
+    "preserved": 131,
+    "changed": 1,
+    "failed": 0,
+    "unreadable": 2
+   }
+  }
+ },
+ "speed": {
+  "repeat": 5,
+  "models": [
+   {
+    "name": "AC20-FZK-Haus",
+    "bytes": 2570803,
+    "rows": [
+     {
+      "engine": "slopifc-python",
+      "what": "open",
+      "threads": null,
+      "items": 44249,
+      "ms": [
+       11.59,
+       9.39,
+       12.29
+      ],
+      "peak_mb": 59,
+      "why": null
+     },
+     {
+      "engine": "slopifc-native",
+      "what": "open",
+      "threads": null,
+      "items": 44249,
+      "ms": [
+       11.67,
+       11.22,
+       12.13
+      ],
+      "peak_mb": 51,
+      "why": null
+     },
+     {
+      "engine": "slopifc-wasm",
+      "what": "open",
+      "threads": null,
+      "items": 44249,
+      "ms": [
+       6.23,
+       5.63,
+       7.32
+      ],
+      "peak_mb": 72,
+      "why": null
+     },
+     {
+      "engine": "slopifc-dotnet",
+      "what": "open",
+      "threads": null,
+      "items": 44249,
+      "ms": [
+       8.66,
+       8.36,
+       12.59
+      ],
+      "peak_mb": 38,
+      "why": null
+     },
+     {
+      "engine": "ifcopenshell",
+      "what": "open",
+      "threads": null,
+      "items": 44249,
+      "ms": [
+       22.41,
+       16.03,
+       26.23
+      ],
+      "peak_mb": 67,
+      "why": null
+     },
+     {
+      "engine": "web-ifc",
+      "what": "open",
+      "threads": null,
+      "items": 44249,
+      "ms": [
+       22.13,
+       21.39,
+       28.73
+      ],
+      "peak_mb": 111,
+      "why": null
+     },
+     {
+      "engine": "ifc-lite",
+      "what": "open",
+      "threads": null,
+      "items": 44249,
+      "ms": [
+       75.4,
+       61.14,
+       83.98
+      ],
+      "peak_mb": 152,
+      "why": null
+     },
+     {
+      "engine": "xbim",
+      "what": "open",
+      "threads": null,
+      "items": 44249,
+      "ms": [
+       204.43,
+       174.25,
+       242.53
+      ],
+      "peak_mb": 138,
+      "why": null
+     },
+     {
+      "engine": "slopifc-python",
+      "what": "extract",
+      "threads": null,
+      "items": 127,
+      "ms": [
+       10.13,
+       9.97,
+       15.79
+      ],
+      "peak_mb": 59,
+      "why": null
+     },
+     {
+      "engine": "slopifc-native",
+      "what": "extract",
+      "threads": null,
+      "items": 127,
+      "ms": [
+       12.45,
+       11.07,
+       12.71
+      ],
+      "peak_mb": 51,
+      "why": null
+     },
+     {
+      "engine": "slopifc-wasm",
+      "what": "extract",
+      "threads": null,
+      "items": 127,
+      "ms": [
+       7.02,
+       5.66,
+       7.37
+      ],
+      "peak_mb": 73,
+      "why": null
+     },
+     {
+      "engine": "slopifc-dotnet",
+      "what": "extract",
+      "threads": null,
+      "items": 127,
+      "ms": [
+       12.35,
+       8.63,
+       13.15
+      ],
+      "peak_mb": 38,
+      "why": null
+     },
+     {
+      "engine": "ifcopenshell",
+      "what": "extract",
+      "threads": null,
+      "items": 127,
+      "ms": [
+       24.73,
+       16.97,
+       26.93
+      ],
+      "peak_mb": 65,
+      "why": null
+     },
+     {
+      "engine": "web-ifc",
+      "what": "extract",
+      "threads": null,
+      "items": 127,
+      "ms": [
+       22.84,
+       21.67,
+       24.85
+      ],
+      "peak_mb": 111,
+      "why": null
+     },
+     {
+      "engine": "ifc-lite",
+      "what": "extract",
+      "threads": null,
+      "items": 127,
+      "ms": [
+       83.23,
+       70.97,
+       86.75
+      ],
+      "peak_mb": 154,
+      "why": null
+     },
+     {
+      "engine": "xbim",
+      "what": "extract",
+      "threads": null,
+      "items": 127,
+      "ms": [
+       199.33,
+       161.54,
+       215.21
+      ],
+      "peak_mb": 138,
+      "why": null
+     },
+     {
+      "engine": "slopifc-python",
+      "what": "geometry",
+      "threads": null,
+      "items": 80,
+      "ms": [
+       16.56,
+       15.82,
+       23.19
+      ],
+      "peak_mb": 62,
+      "why": null
+     },
+     {
+      "engine": "slopifc-native",
+      "what": "geometry",
+      "threads": null,
+      "items": 80,
+      "ms": [
+       15.36,
+       15.24,
+       21.4
+      ],
+      "peak_mb": 55,
+      "why": null
+     },
+     {
+      "engine": "slopifc-wasm",
+      "what": "geometry",
+      "threads": null,
+      "items": 80,
+      "ms": [
+       60.27,
+       56.53,
+       61.47
+      ],
+      "peak_mb": 219,
+      "why": null
+     },
+     {
+      "engine": "slopifc-dotnet",
+      "what": "geometry",
+      "threads": null,
+      "items": 80,
+      "ms": [
+       21.55,
+       16.56,
+       22.52
+      ],
+      "peak_mb": 42,
+      "why": null
+     },
+     {
+      "engine": "ifcopenshell",
+      "what": "geometry",
+      "threads": 1,
+      "items": 83,
+      "ms": [
+       3915.09,
+       3689.77,
+       3957.05
+      ],
+      "peak_mb": 107,
+      "why": null
+     },
+     {
+      "engine": "ifcopenshell",
+      "what": "geometry",
+      "threads": 8,
+      "items": 83,
+      "ms": [
+       1114.48,
+       1113.97,
+       1129.01
+      ],
+      "peak_mb": 164,
+      "why": null
+     },
+     {
+      "engine": "web-ifc",
+      "what": "geometry",
+      "threads": null,
+      "items": 83,
+      "ms": [
+       177.68,
+       170.53,
+       186.98
+      ],
+      "peak_mb": 164,
+      "why": null
+     },
+     {
+      "engine": "ifc-lite",
+      "what": "geometry",
+      "threads": null,
+      "items": 83,
+      "ms": [
+       212.96,
+       198.64,
+       216.72
+      ],
+      "peak_mb": 190,
+      "why": null
+     },
+     {
+      "engine": "xbim",
+      "what": "geometry",
+      "threads": 1,
+      "items": 83,
+      "ms": [
+       1653.39,
+       1391.29,
+       1715.42
+      ],
+      "peak_mb": 174,
+      "why": null
+     },
+     {
+      "engine": "xbim",
+      "what": "geometry",
+      "threads": 8,
+      "items": 83,
+      "ms": [
+       869.59,
+       777.59,
+       950.1
+      ],
+      "peak_mb": 203,
+      "why": null
+     }
+    ]
+   },
+   {
+    "name": "dental_clinic",
+    "bytes": 13003205,
+    "rows": [
+     {
+      "engine": "slopifc-python",
+      "what": "open",
+      "threads": null,
+      "items": 209259,
+      "ms": [
+       39.07,
+       36.65,
+       56.17
+      ],
+      "peak_mb": 115,
+      "why": null
+     },
+     {
+      "engine": "slopifc-native",
+      "what": "open",
+      "threads": null,
+      "items": 209259,
+      "ms": [
+       38.12,
+       37.42,
+       49.73
+      ],
+      "peak_mb": 106,
+      "why": null
+     },
+     {
+      "engine": "slopifc-wasm",
+      "what": "open",
+      "threads": null,
+      "items": 209259,
+      "ms": [
+       15.78,
+       11.45,
+       17.13
+      ],
+      "peak_mb": 95,
+      "why": null
+     },
+     {
+      "engine": "slopifc-dotnet",
+      "what": "open",
+      "threads": null,
+      "items": 209259,
+      "ms": [
+       53.7,
+       39.0,
+       56.7
+      ],
+      "peak_mb": 93,
+      "why": null
+     },
+     {
+      "engine": "ifcopenshell",
+      "what": "open",
+      "threads": null,
+      "items": 209259,
+      "ms": [
+       130.75,
+       99.13,
+       137.96
+      ],
+      "peak_mb": 107,
+      "why": null
+     },
+     {
+      "engine": "web-ifc",
+      "what": "open",
+      "threads": null,
+      "items": 209259,
+      "ms": [
+       59.89,
+       56.41,
+       80.54
+      ],
+      "peak_mb": 141,
+      "why": null
+     },
+     {
+      "engine": "ifc-lite",
+      "what": "open",
+      "threads": null,
+      "items": 209259,
+      "ms": [
+       304.48,
+       290.86,
+       326.26
+      ],
+      "peak_mb": 232,
+      "why": null
+     },
+     {
+      "engine": "xbim",
+      "what": "open",
+      "threads": null,
+      "items": 209259,
+      "ms": [
+       767.78,
+       676.55,
+       887.71
+      ],
+      "peak_mb": 192,
+      "why": null
+     },
+     {
+      "engine": "slopifc-python",
+      "what": "extract",
+      "threads": null,
+      "items": 3298,
+      "ms": [
+       78.09,
+       77.24,
+       115.46
+      ],
+      "peak_mb": 117,
+      "why": null
+     },
+     {
+      "engine": "slopifc-native",
+      "what": "extract",
+      "threads": null,
+      "items": 3298,
+      "ms": [
+       46.68,
+       45.82,
+       67.74
+      ],
+      "peak_mb": 108,
+      "why": null
+     },
+     {
+      "engine": "slopifc-wasm",
+      "what": "extract",
+      "threads": null,
+      "items": 3298,
+      "ms": [
+       19.23,
+       18.56,
+       23.45
+      ],
+      "peak_mb": 101,
+      "why": null
+     },
+     {
+      "engine": "slopifc-dotnet",
+      "what": "extract",
+      "threads": null,
+      "items": 3298,
+      "ms": [
+       41.95,
+       41.08,
+       60.22
+      ],
+      "peak_mb": 96,
+      "why": null
+     },
+     {
+      "engine": "ifcopenshell",
+      "what": "extract",
+      "threads": null,
+      "items": 3298,
+      "ms": [
+       135.13,
+       126.9,
+       210.57
+      ],
+      "peak_mb": 102,
+      "why": null
+     },
+     {
+      "engine": "web-ifc",
+      "what": "extract",
+      "threads": null,
+      "items": 3298,
+      "ms": [
+       103.22,
+       91.61,
+       130.07
+      ],
+      "peak_mb": 152,
+      "why": null
+     },
+     {
+      "engine": "ifc-lite",
+      "what": "extract",
+      "threads": null,
+      "items": 3298,
+      "ms": [
+       306.84,
+       304.16,
+       364.07
+      ],
+      "peak_mb": 249,
+      "why": null
+     },
+     {
+      "engine": "xbim",
+      "what": "extract",
+      "threads": null,
+      "items": 3298,
+      "ms": [
+       657.45,
+       627.4,
+       914.66
+      ],
+      "peak_mb": 192,
+      "why": null
+     },
+     {
+      "engine": "slopifc-python",
+      "what": "geometry",
+      "threads": null,
+      "items": 2554,
+      "ms": [
+       130.85,
+       127.24,
+       183.86
+      ],
+      "peak_mb": 126,
+      "why": null
+     },
+     {
+      "engine": "slopifc-native",
+      "what": "geometry",
+      "threads": null,
+      "items": 2554,
+      "ms": [
+       152.6,
+       129.26,
+       175.69
+      ],
+      "peak_mb": 118,
+      "why": null
+     },
+     {
+      "engine": "slopifc-wasm",
+      "what": "geometry",
+      "threads": null,
+      "items": 2554,
+      "ms": [
+       341.47,
+       299.06,
+       356.11
+      ],
+      "peak_mb": 263,
+      "why": null
+     },
+     {
+      "engine": "slopifc-dotnet",
+      "what": "geometry",
+      "threads": null,
+      "items": 2554,
+      "ms": [
+       170.24,
+       131.81,
+       189.73
+      ],
+      "peak_mb": 107,
+      "why": null
+     },
+     {
+      "engine": "ifcopenshell",
+      "what": "geometry",
+      "threads": 1,
+      "items": 2586,
+      "ms": [
+       10519.73,
+       8470.41,
+       11286.05
+      ],
+      "peak_mb": 209,
+      "why": null
+     },
+     {
+      "engine": "ifcopenshell",
+      "what": "geometry",
+      "threads": 8,
+      "items": 2586,
+      "ms": [
+       3204.91,
+       3012.77,
+       3291.86
+      ],
+      "peak_mb": 368,
+      "why": null
+     },
+     {
+      "engine": "web-ifc",
+      "what": "geometry",
+      "threads": null,
+      "items": 2586,
+      "ms": [
+       380.75,
+       369.04,
+       453.51
+      ],
+      "peak_mb": 203,
+      "why": null
+     },
+     {
+      "engine": "ifc-lite",
+      "what": "geometry",
+      "threads": null,
+      "items": 2586,
+      "ms": [
+       835.18,
+       807.29,
+       862.96
+      ],
+      "peak_mb": 239,
+      "why": null
+     },
+     {
+      "engine": "xbim",
+      "what": "geometry",
+      "threads": 1,
+      "items": 2586,
+      "ms": [
+       5480.08,
+       4587.82,
+       5784.58
+      ],
+      "peak_mb": 243,
+      "why": null
+     },
+     {
+      "engine": "xbim",
+      "what": "geometry",
+      "threads": 8,
+      "items": 2586,
+      "ms": [
+       1688.18,
+       1606.75,
+       1841.21
+      ],
+      "peak_mb": 267,
+      "why": null
+     }
+    ]
+   },
+   {
+    "name": "schependomlaan",
+    "bytes": 49286967,
+    "rows": [
+     {
+      "engine": "slopifc-python",
+      "what": "open",
+      "threads": null,
+      "items": 714485,
+      "ms": [
+       148.11,
+       146.78,
+       171.97
+      ],
+      "peak_mb": 301,
+      "why": null
+     },
+     {
+      "engine": "slopifc-native",
+      "what": "open",
+      "threads": null,
+      "items": 714485,
+      "ms": [
+       152.66,
+       150.62,
+       159.83
+      ],
+      "peak_mb": 292,
+      "why": null
+     },
+     {
+      "engine": "slopifc-wasm",
+      "what": "open",
+      "threads": null,
+      "items": 714485,
+      "ms": [
+       44.91,
+       44.41,
+       45.46
+      ],
+      "peak_mb": 213,
+      "why": null
+     },
+     {
+      "engine": "slopifc-dotnet",
+      "what": "open",
+      "threads": null,
+      "items": 714485,
+      "ms": [
+       158.72,
+       157.07,
+       166.08
+      ],
+      "peak_mb": 280,
+      "why": null
+     },
+     {
+      "engine": "ifcopenshell",
+      "what": "open",
+      "threads": null,
+      "items": 714485,
+      "ms": [
+       444.36,
+       422.8,
+       523.06
+      ],
+      "peak_mb": 210,
+      "why": null
+     },
+     {
+      "engine": "web-ifc",
+      "what": "open",
+      "threads": null,
+      "items": 714485,
+      "ms": [
+       221.16,
+       205.71,
+       256.76
+      ],
+      "peak_mb": 272,
+      "why": null
+     },
+     {
+      "engine": "ifc-lite",
+      "what": "open",
+      "threads": null,
+      "items": 714485,
+      "ms": [
+       689.8,
+       644.42,
+       728.84
+      ],
+      "peak_mb": 473,
+      "why": null
+     },
+     {
+      "engine": "xbim",
+      "what": "open",
+      "threads": null,
+      "items": 714485,
+      "ms": [
+       1889.43,
+       1702.75,
+       1989.73
+      ],
+      "peak_mb": 416,
+      "why": null
+     },
+     {
+      "engine": "slopifc-python",
+      "what": "extract",
+      "threads": null,
+      "items": 3822,
+      "ms": [
+       209.75,
+       202.58,
+       213.05
+      ],
+      "peak_mb": 303,
+      "why": null
+     },
+     {
+      "engine": "slopifc-native",
+      "what": "extract",
+      "threads": null,
+      "items": 3822,
+      "ms": [
+       167.78,
+       164.11,
+       168.65
+      ],
+      "peak_mb": 294,
+      "why": null
+     },
+     {
+      "engine": "slopifc-wasm",
+      "what": "extract",
+      "threads": null,
+      "items": 3822,
+      "ms": [
+       59.52,
+       59.09,
+       77.31
+      ],
+      "peak_mb": 213,
+      "why": null
+     },
+     {
+      "engine": "slopifc-dotnet",
+      "what": "extract",
+      "threads": null,
+      "items": 3822,
+      "ms": [
+       163.1,
+       161.4,
+       165.31
+      ],
+      "peak_mb": 282,
+      "why": null
+     },
+     {
+      "engine": "ifcopenshell",
+      "what": "extract",
+      "threads": null,
+      "items": 3822,
+      "ms": [
+       559.53,
+       549.75,
+       584.53
+      ],
+      "peak_mb": 190,
+      "why": null
+     },
+     {
+      "engine": "web-ifc",
+      "what": "extract",
+      "threads": null,
+      "items": 3822,
+      "ms": [
+       259.63,
+       256.79,
+       273.48
+      ],
+      "peak_mb": 280,
+      "why": null
+     },
+     {
+      "engine": "ifc-lite",
+      "what": "extract",
+      "threads": null,
+      "items": 3822,
+      "ms": [
+       712.46,
+       690.55,
+       762.65
+      ],
+      "peak_mb": 472,
+      "why": null
+     },
+     {
+      "engine": "xbim",
+      "what": "extract",
+      "threads": null,
+      "items": 3822,
+      "ms": [
+       1971.92,
+       1820.34,
+       2004.22
+      ],
+      "peak_mb": 417,
+      "why": null
+     },
+     {
+      "engine": "slopifc-python",
+      "what": "geometry",
+      "threads": null,
+      "items": 3486,
+      "ms": [
+       271.5,
+       256.62,
+       286.27
+      ],
+      "peak_mb": 314,
+      "why": null
+     },
+     {
+      "engine": "slopifc-native",
+      "what": "geometry",
+      "threads": null,
+      "items": 3486,
+      "ms": [
+       258.25,
+       255.17,
+       288.08
+      ],
+      "peak_mb": 305,
+      "why": null
+     },
+     {
+      "engine": "slopifc-wasm",
+      "what": "geometry",
+      "threads": null,
+      "items": 3486,
+      "ms": [
+       473.92,
+       468.96,
+       518.74
+      ],
+      "peak_mb": 403,
+      "why": null
+     },
+     {
+      "engine": "slopifc-dotnet",
+      "what": "geometry",
+      "threads": null,
+      "items": 3486,
+      "ms": [
+       269.19,
+       263.82,
+       272.83
+      ],
+      "peak_mb": 293,
+      "why": null
+     },
+     {
+      "engine": "ifcopenshell",
+      "what": "geometry",
+      "threads": 1,
+      "items": 3504,
+      "ms": [
+       18769.25,
+       18674.69,
+       18845.43
+      ],
+      "peak_mb": 454,
+      "why": null
+     },
+     {
+      "engine": "ifcopenshell",
+      "what": "geometry",
+      "threads": 8,
+      "items": 3504,
+      "ms": [
+       6750.44,
+       6701.68,
+       6788.41
+      ],
+      "peak_mb": 560,
+      "why": null
+     },
+     {
+      "engine": "web-ifc",
+      "what": "geometry",
+      "threads": null,
+      "items": 3504,
+      "ms": [
+       568.36,
+       556.42,
+       640.97
+      ],
+      "peak_mb": 349,
+      "why": null
+     },
+     {
+      "engine": "ifc-lite",
+      "what": "geometry",
+      "threads": null,
+      "items": 3504,
+      "ms": [
+       836.3,
+       820.75,
+       848.94
+      ],
+      "peak_mb": 315,
+      "why": null
+     },
+     {
+      "engine": "xbim",
+      "what": "geometry",
+      "threads": 1,
+      "items": 3569,
+      "ms": [
+       3623.99,
+       3553.39,
+       3851.85
+      ],
+      "peak_mb": 442,
+      "why": null
+     },
+     {
+      "engine": "xbim",
+      "what": "geometry",
+      "threads": 8,
+      "items": null,
+      "ms": null,
+      "peak_mb": null,
+      "why": "crashed"
+     }
+    ]
+   },
+   {
+    "name": "ISSUE_098_R8_F1_MAB_AR_M3_XX_XXX_MO_7000",
+    "bytes": 72882778,
+    "rows": [
+     {
+      "engine": "slopifc-python",
+      "what": "open",
+      "threads": null,
+      "items": 1139622,
+      "ms": [
+       229.46,
+       225.64,
+       330.44
+      ],
+      "peak_mb": 384,
+      "why": null
+     },
+     {
+      "engine": "slopifc-native",
+      "what": "open",
+      "threads": null,
+      "items": 1139622,
+      "ms": [
+       237.29,
+       232.21,
+       349.81
+      ],
+      "peak_mb": 375,
+      "why": null
+     },
+     {
+      "engine": "slopifc-wasm",
+      "what": "open",
+      "threads": null,
+      "items": 1139622,
+      "ms": [
+       137.39,
+       107.55,
+       158.08
+      ],
+      "peak_mb": 230,
+      "why": null
+     },
+     {
+      "engine": "slopifc-dotnet",
+      "what": "open",
+      "threads": null,
+      "items": 1139622,
+      "ms": [
+       297.45,
+       247.34,
+       412.34
+      ],
+      "peak_mb": 362,
+      "why": null
+     },
+     {
+      "engine": "ifcopenshell",
+      "what": "open",
+      "threads": null,
+      "items": 1139622,
+      "ms": [
+       1062.26,
+       893.17,
+       1301.63
+      ],
+      "peak_mb": 319,
+      "why": null
+     },
+     {
+      "engine": "web-ifc",
+      "what": "open",
+      "threads": null,
+      "items": 1139622,
+      "ms": [
+       359.95,
+       293.17,
+       568.59
+      ],
+      "peak_mb": 347,
+      "why": null
+     },
+     {
+      "engine": "ifc-lite",
+      "what": "open",
+      "threads": null,
+      "items": 1139622,
+      "ms": [
+       1169.05,
+       1131.41,
+       1663.51
+      ],
+      "peak_mb": 791,
+      "why": null
+     },
+     {
+      "engine": "xbim",
+      "what": "open",
+      "threads": null,
+      "items": 1139622,
+      "ms": [
+       2485.41,
+       2286.5,
+       3040.63
+      ],
+      "peak_mb": 539,
+      "why": null
+     },
+     {
+      "engine": "slopifc-python",
+      "what": "extract",
+      "threads": null,
+      "items": 14652,
+      "ms": [
+       426.4,
+       423.53,
+       553.14
+      ],
+      "peak_mb": 390,
+      "why": null
+     },
+     {
+      "engine": "slopifc-native",
+      "what": "extract",
+      "threads": null,
+      "items": 14652,
+      "ms": [
+       283.94,
+       281.45,
+       396.73
+      ],
+      "peak_mb": 382,
+      "why": null
+     },
+     {
+      "engine": "slopifc-wasm",
+      "what": "extract",
+      "threads": null,
+      "items": 14652,
+      "ms": [
+       172.51,
+       134.9,
+       192.95
+      ],
+      "peak_mb": 280,
+      "why": null
+     },
+     {
+      "engine": "slopifc-dotnet",
+      "what": "extract",
+      "threads": null,
+      "items": 14652,
+      "ms": [
+       265.7,
+       263.08,
+       383.93
+      ],
+      "peak_mb": 372,
+      "why": null
+     },
+     {
+      "engine": "ifcopenshell",
+      "what": "extract",
+      "threads": null,
+      "items": 14652,
+      "ms": [
+       1447.66,
+       1178.34,
+       1834.45
+      ],
+      "peak_mb": 292,
+      "why": null
+     },
+     {
+      "engine": "web-ifc",
+      "what": "extract",
+      "threads": null,
+      "items": 14652,
+      "ms": [
+       579.52,
+       461.06,
+       946.33
+      ],
+      "peak_mb": 376,
+      "why": null
+     },
+     {
+      "engine": "ifc-lite",
+      "what": "extract",
+      "threads": null,
+      "items": 14652,
+      "ms": [
+       1541.7,
+       1139.87,
+       1607.62
+      ],
+      "peak_mb": 796,
+      "why": null
+     },
+     {
+      "engine": "xbim",
+      "what": "extract",
+      "threads": null,
+      "items": 14652,
+      "ms": [
+       2414.79,
+       2322.16,
+       3123.22
+      ],
+      "peak_mb": 539,
+      "why": null
+     },
+     {
+      "engine": "slopifc-python",
+      "what": "geometry",
+      "threads": null,
+      "items": 10975,
+      "ms": [
+       808.1,
+       723.69,
+       1084.66
+      ],
+      "peak_mb": 429,
+      "why": null
+     },
+     {
+      "engine": "slopifc-native",
+      "what": "geometry",
+      "threads": null,
+      "items": 10975,
+      "ms": [
+       744.99,
+       722.61,
+       1022.54
+      ],
+      "peak_mb": 421,
+      "why": null
+     },
+     {
+      "engine": "slopifc-wasm",
+      "what": "geometry",
+      "threads": null,
+      "items": 10975,
+      "ms": [
+       1335.73,
+       1297.64,
+       1745.16
+      ],
+      "peak_mb": 467,
+      "why": null
+     },
+     {
+      "engine": "slopifc-dotnet",
+      "what": "geometry",
+      "threads": null,
+      "items": 10975,
+      "ms": [
+       1059.55,
+       745.36,
+       1123.08
+      ],
+      "peak_mb": 410,
+      "why": null
+     },
+     {
+      "engine": "ifcopenshell",
+      "what": "geometry",
+      "threads": 1,
+      "items": 11123,
+      "ms": [
+       98628.94,
+       78779.93,
+       107272.05
+      ],
+      "peak_mb": 804,
+      "why": null
+     },
+     {
+      "engine": "ifcopenshell",
+      "what": "geometry",
+      "threads": 8,
+      "items": 11123,
+      "ms": [
+       25557.68,
+       21859.71,
+       26134.74
+      ],
+      "peak_mb": 874,
+      "why": null
+     },
+     {
+      "engine": "web-ifc",
+      "what": "geometry",
+      "threads": null,
+      "items": 11124,
+      "ms": [
+       3402.96,
+       3269.44,
+       4130.77
+      ],
+      "peak_mb": 430,
+      "why": null
+     },
+     {
+      "engine": "ifc-lite",
+      "what": "geometry",
+      "threads": null,
+      "items": 11124,
+      "ms": [
+       16895.4,
+       14492.25,
+       22749.7
+      ],
+      "peak_mb": 744,
+      "why": null
+     },
+     {
+      "engine": "xbim",
+      "what": "geometry",
+      "threads": 1,
+      "items": 11134,
+      "ms": [
+       49878.99,
+       41837.6,
+       58723.93
+      ],
+      "peak_mb": 735,
+      "why": null
+     },
+     {
+      "engine": "xbim",
+      "what": "geometry",
+      "threads": 8,
+      "items": 11134,
+      "ms": [
+       11535.24,
+       10664.3,
+       13191.68
+      ],
+      "peak_mb": 768,
+      "why": null
+     }
+    ]
+   }
+  ]
+ }
+}

@@ -32,6 +32,8 @@ export interface Explanation {
 
 export interface Run {
   id: string
+  /** Added by hand when a figure needs a caveat. */
+  note?: string
   created: string
   slopifc: { version: string; commit: string; committed: string }
   machine: { os: string; cpu: string; cores: number; python: string }

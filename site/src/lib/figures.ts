@@ -8,6 +8,8 @@ export interface Entry extends Kind {
   section: string
   label: string
   detail: string
+  /** What was measured: the commit for slopifc, the release for the others. */
+  version: string | null
   figure: Figure | null
   text: string
 }
@@ -17,8 +19,8 @@ const exact = (value: number): Figure => [value, value, value]
 export function figures(run: Run): Entry[] {
   const found: Entry[] = []
   const add = (section: string, name: string, extra: string, kind: Kind, figure: Figure | null, text: string) => {
-    const { label, language } = engine(run, name)
-    found.push({ key: [section, name, extra].join('|'), section, label, detail: [language, extra].filter(Boolean).join(', '), ...kind, figure, text })
+    const { label, language, slopifc, version } = engine(run, name)
+    found.push({ key: [section, name, extra].join('|'), section, label, detail: [language, extra].filter(Boolean).join(', '), ...kind, version: slopifc ? run.slopifc.commit : version, figure, text })
   }
 
   for (const { what, name: title } of OPERATIONS) {

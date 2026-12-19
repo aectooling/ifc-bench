@@ -1,7 +1,7 @@
 ---
 // All revisions are in the page; the title block chooses which two are shown.
 import Sheet from '../layouts/Sheet.astro'
-import { change } from '../lib/change'
+import { changes } from '../lib/change'
 import { figures, type Entry } from '../lib/figures'
 import { day, revision, runs } from '../lib/runs'
 
@@ -20,8 +20,9 @@ const columns = [...runs].reverse()
   <h1>What changed</h1>
   <p class="quiet">
     {runs.length < 2 ? 'Only one revision has been measured so far. The next one will be compared with it here.'
-      : 'Choose two revisions in the title block. A time only counts as changed when the ranges of the two measurements do not overlap.'}
+      : 'Choose two revisions in the title block. A time only counts as changed when the two measured ranges do not overlap and it moved more than the engines that stayed the same.'}
   </p>
+  {columns.filter((run) => run.note).map((run) => <p data-run={run.id} hidden={!shown(run.id)}>{revision(run)}: {run.note}</p>)}
   <div class="scroll"><table id="versions">
     <tbody>
       <tr class="part"><th colspan={columns.length + 2}>Measured</th></tr>
@@ -38,27 +39,31 @@ const columns = [...runs].reverse()
         </tr>
       ))}
     </tbody>
-    {sections.map(([section, list]) => (
-      <tbody>
+    {sections.map(([section, list]) => {
+      const results = from && changes(list.map((row) => {
+        const [old, now] = [from, to].map((run) => entries.get(run.id)!.get(row.key))
+        return { kind: row, from: old?.figure ?? null, to: now?.figure ?? null, sameVersion: old?.version === now?.version }
+      }), from.machine.cpu === to.machine.cpu)
+      return <tbody data-section>
         <tr class="part"><th colspan={columns.length + 2}>{section}</th></tr>
-        {list.map((row) => {
+        {list.map((row, i) => {
           const cells = columns.map((run) => ({ run, entry: entries.get(run.id)!.get(row.key) }))
-          const result = from && change(entries.get(from.id)!.get(row.key)?.figure ?? null, entries.get(to.id)!.get(row.key)?.figure ?? null, row, from.machine.cpu === to.machine.cpu)
+          const result = results?.[i]
           return (
             <tr data-kind={JSON.stringify({ better: row.better, timed: row.timed })}>
               <td>{row.label} <small>{row.detail}</small></td>
-              {cells.map(({ run, entry }) => <td data-run={run.id} data-figure={JSON.stringify(entry?.figure ?? null)} hidden={!shown(run.id)}>{entry?.text}</td>)}
+              {cells.map(({ run, entry }) => <td data-run={run.id} data-figure={JSON.stringify(entry?.figure ?? null)} data-version={entry?.version} hidden={!shown(run.id)}>{entry?.text}</td>)}
               <td class:list={['change', { quiet: !result?.clear }]}>{result?.text}</td>
             </tr>
           )
         })}
       </tbody>
-    ))}
+    })}
   </table></div>
 </Sheet>
 
 <script>
-  import { change, type Figure, type Kind } from '../lib/change'
+  import { changes, type Figure, type Kind } from '../lib/change'
 
   const table = document.querySelector('#versions')!
   const to = document.querySelector<HTMLSelectElement>('#revision')!
@@ -66,14 +71,20 @@ const columns = [...runs].reverse()
   const cell = (row: Element, run: string) => row.querySelector<HTMLElement>(`[data-run="${CSS.escape(run)}"]`)!
 
   function show() {
-    for (const td of table.querySelectorAll<HTMLElement>('[data-run]')) td.hidden = td.dataset.run !== to.value && td.dataset.run !== from.value
+    for (const part of document.querySelectorAll<HTMLElement>('[data-run]')) part.hidden = part.dataset.run !== to.value && part.dataset.run !== from.value
     const cpu = (run: string) => cell(table, run).dataset.cpu
-    for (const row of table.querySelectorAll<HTMLElement>('[data-kind]')) {
-      const figure = (run: string): Figure | null => JSON.parse(cell(row, run).dataset.figure!)
-      const result = change(figure(from.value), figure(to.value), JSON.parse(row.dataset.kind!) as Kind, cpu(from.value) === cpu(to.value))
-      const target = row.querySelector('.change')!
-      target.textContent = result.text
-      target.classList.toggle('quiet', !result.clear)
+    for (const section of table.querySelectorAll('[data-section]')) {
+      const rows = [...section.querySelectorAll<HTMLElement>('[data-kind]')]
+      const results = changes(rows.map((row) => {
+        const [old, now] = [from.value, to.value].map((run) => cell(row, run).dataset)
+        const figure = (data: DOMStringMap): Figure | null => JSON.parse(data.figure!)
+        return { kind: JSON.parse(row.dataset.kind!) as Kind, from: figure(old), to: figure(now), sameVersion: old.version === now.version }
+      }), cpu(from.value) === cpu(to.value))
+      rows.forEach((row, i) => {
+        const target = row.querySelector('.change')!
+        target.textContent = results[i].text
+        target.classList.toggle('quiet', !results[i].clear)
+      })
     }
   }
 

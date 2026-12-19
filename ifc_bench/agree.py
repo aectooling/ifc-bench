@@ -28,7 +28,7 @@ def add_arguments(parser) -> None:
     parser.add_argument("--match", help="only files whose path contains this text")
     parser.add_argument("--max-mb", type=float, help="skip larger files")
     parser.add_argument("--jobs", type=int, default=8, help="files in progress at once (default: 8)")
-    parser.add_argument("--timeout", type=float, default=600, help="seconds per adapter call (default: 600)")
+    parser.add_argument("--timeout", type=float, default=900, help="seconds per adapter call (default: 900)")
 
 
 def is_full(args) -> bool:
