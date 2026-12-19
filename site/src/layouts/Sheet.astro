@@ -1,0 +1,63 @@
+---
+// Every page is a sheet: the title block doubles as the navigation, and slopifc versions are its revisions.
+import '../styles/site.css'
+import { day, revision, runs, type Run } from '../lib/runs'
+
+interface Props {
+  title: string
+  description: string
+  sheet: 'Results' | 'Versions' | 'Method'
+  run: Run
+  against?: Run
+}
+const { title, description, sheet, run, against } = Astro.props
+const sheets = [['Results', '/'], ['Versions', '/versions/'], ['Method', '/method/']] as const
+const name = (r: Run) => `${revision(r)}${runs.some((o) => o !== r && revision(o) === revision(r)) ? `, ${day(r.created)}` : ''}`
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="preload" href="/fonts/stroke-400.woff2" as="font" type="font/woff2" crossorigin />
+  </head>
+  <body>
+    <header class="block">
+      <div><small>Project</small><a href="/">ifc-bench</a></div>
+      <div>
+        <small>Sheet</small>
+        <nav>{sheets.map(([label, href]) => <a href={href} aria-current={label === sheet ? 'page' : undefined}>{label}</a>)}</nav>
+      </div>
+      <div>
+        <small>Revision of slopifc</small>
+        {sheet === 'Method' ? revision(run) : (
+          <select id="revision" aria-label="Revision of slopifc" autocomplete="off">
+            {runs.map((r) => <option value={r.id} selected={r === run}>{name(r)}</option>)}
+          </select>
+        )}
+      </div>
+      <div>
+        {sheet === 'Method' ? <Fragment><small>Measured</small>{day(run.created)}</Fragment> : (
+          <Fragment>
+            <small>Compared with</small>
+            <select id="against" aria-label="Compared with" autocomplete="off" disabled={runs.length < 2}>
+              {!against && <option value="">{runs.length < 2 ? 'none yet' : 'choose'}</option>}
+              {runs.map((r) => <option value={r.id} selected={r === against}>{name(r)}</option>)}
+            </select>
+          </Fragment>
+        )}
+      </div>
+    </header>
+    <main class:list={{ plain: sheet !== 'Results' }}><slot /></main>
+    <footer>
+      <a href="https://github.com/aectooling/ifc-bench">ifc-bench on GitHub</a>
+      <a href="https://github.com/aectooling/slopifc">slopifc on GitHub</a>
+      <span>Made by tomoS, who also makes slopifc</span>
+    </footer>
+  </body>
+</html>

@@ -1,0 +1,56 @@
+---
+import Sheet from '../layouts/Sheet.astro'
+import { number, plural } from '../lib/format'
+import { runs } from '../lib/runs'
+
+const run = runs[0]
+const explained = [['Attribute values', run.data.explanations], ['Geometry', run.geometry.explanations]] as const
+---
+<Sheet title="Method, ifc-bench" description="How ifc-bench measures IFC engines, on which machine, with which versions and models." sheet="Method" run={run}>
+  <h1>How it is measured</h1>
+  <p class="quiet">
+    The author of this bench also makes slopifc. So the code, the models and every known difference are public, and you can run it yourself from{' '}
+    <a href="https://github.com/aectooling/ifc-bench">the repository</a>.
+  </p>
+
+  <section>
+    <h2>Rules</h2>
+    <div class="scroll"><table class="text"><tbody>
+      <tr><td>Like for like</td><td>Engines are compared within the language you call them from. An engine in Python is not compared with one in WebAssembly.</td></tr>
+      <tr><td>Speed</td><td>Timed from the file in memory to the result, {run.speed.repeat} times, each in a new process, in a shuffled order. Peak memory is measured in a separate run and includes the language's runtime.</td></tr>
+      <tr><td>Ranking</td><td>Times are only ranked when every engine found the same number of products. Less work is not a faster time.</td></tr>
+      <tr><td>Opening a file</td><td>Not shown on its own. Some engines read everything while opening, others only an index, so the times mean different things. Both results here include opening.</td></tr>
+      <tr><td>IDS</td><td>The right answer comes from the buildingSMART test suite, not from another engine.</td></tr>
+      <tr><td>Geometry</td><td>Every engine has one vote per product. Two shapes match when their bounding boxes and volumes do.</td></tr>
+      <tr><td>Threads</td><td>IfcOpenShell and xBIM let the caller choose, so both are timed with one thread and with several.</td></tr>
+    </tbody></table></div>
+  </section>
+
+  <section>
+    <h2>Machine and versions</h2>
+    <div class="scroll"><table class="text"><tbody>
+      <tr><td>Processor</td><td>{run.machine.cpu}, {plural(run.machine.cores, 'thread')}</td></tr>
+      <tr><td>System</td><td>{run.machine.os}, Python {run.machine.python}</td></tr>
+      <tr><td>slopifc</td><td>{run.slopifc.version}, built from commit <a href={`https://github.com/aectooling/slopifc/commit/${run.slopifc.commit}`}>{run.slopifc.commit.slice(0, 7)}</a></td></tr>
+      {run.engines.filter((e) => !e.slopifc).map((e) => <tr><td>{e.label}</td><td>{e.version}</td></tr>)}
+    </tbody></table></div>
+  </section>
+
+  <section>
+    <h2>Models</h2>
+    <p class="quiet">Downloaded from their publishers at a fixed commit. They are not redistributed here.</p>
+    <div class="scroll"><table class="text">
+      <thead><tr><th>Source</th><th>About</th><th>Licence</th></tr></thead>
+      <tbody>{run.corpora.map((c) => <tr><td><a href={`${c.repo}/tree/${c.commit}`}>{c.name}</a></td><td>{c.about}</td><td>{c.licence}</td></tr>)}</tbody>
+    </table></div>
+  </section>
+
+  <section id="differences">
+    <h2>Known differences</h2>
+    <p class="quiet">Reviewed and explained. What slopifc gets wrong is never listed here: it counts against slopifc until it is fixed.</p>
+    <div class="scroll"><table class="text">
+      <thead><tr><th>Check</th><th>Times seen</th><th>Who is right</th><th>Reason</th></tr></thead>
+      <tbody>{explained.flatMap(([check, list]) => list.map((e) => <tr><td>{check}</td><td>{number(e.count)}</td><td>{{ convention: 'both', 'other engine': 'slopifc', 'open question': 'not known' }[e.verdict] ?? e.verdict}</td><td>{e.reason}</td></tr>))}</tbody>
+    </table></div>
+  </section>
+</Sheet>

@@ -1,0 +1,84 @@
+---
+import Bars from './Bars.astro'
+import { list, number, plural, time } from '../lib/format'
+import { byLanguage, modelName, OPERATIONS, sameWork, type Run } from '../lib/runs'
+
+const { run } = Astro.props as { run: Run }
+const { models, repeat } = run.speed
+const start = { what: OPERATIONS[0].what, model: Math.min(2, models.length - 1) }
+
+const panels = OPERATIONS.flatMap((operation) => models.map((model, index) => {
+  const rows = model.rows.filter((r) => r.what === operation.what)
+  const ranked = sameWork(run, rows)
+  const { groups, alone } = byLanguage(run, [...new Set(rows.map((r) => r.engine))])
+  return {
+    operation, model, index, ranked, alone,
+    groups: groups.map(({ language, engines }) => {
+      const own = engines.flatMap((engine) => rows.filter((r) => r.engine === engine.name).map((r) => ({ engine, r })))
+      if (ranked) own.sort((a, b) => (a.r.ms?.[0] ?? Infinity) - (b.r.ms?.[0] ?? Infinity))
+      return {
+        language,
+        full: Math.max(...own.map(({ r }) => r.ms?.[0] ?? 0)),
+        bars: own.map(({ engine, r }) => ({
+          label: engine.label, us: engine.slopifc, value: r.ms && r.ms[0], text: r.ms ? time(r.ms[0]) : (r.why ?? 'failed'),
+          side: r.peak_mb ? number(r.peak_mb) : '',
+          details: [r.threads && plural(r.threads, 'thread'), !ranked && r.items && plural(r.items, 'product')].filter((t) => typeof t === 'string'),
+          title: r.ms ? `${time(r.ms[1])} to ${time(r.ms[2])} over ${repeat} runs` : undefined,
+        })),
+      }
+    }),
+  }
+}))
+---
+<section id="speed">
+  <h2>Speed</h2>
+  <div class="prompt">
+    <div role="group" aria-label="Operation">Operation [{OPERATIONS.map(({ what, name }, i) => <Fragment>{i > 0 && ' / '}<button data-what={what} aria-pressed={what === start.what ? 'true' : 'false'}>{name}</button></Fragment>)}]</div>
+    <div role="group" aria-label="Model">Model [{models.map((model, i) => <Fragment>{i > 0 && ' / '}<button data-model={i} aria-pressed={i === start.model ? 'true' : 'false'}>{modelName(model)}</button></Fragment>)}]</div>
+  </div>
+  {panels.map(({ operation, model, index, ranked, alone, groups }) => (
+    <div class="panel" data-what={operation.what} data-model={index} hidden={operation.what !== start.what || index !== start.model}>
+      <p class="quiet">
+        {operation.about}{' '}
+        {ranked ? 'Every engine finds the same number, so these are ranked.' : 'Engines draw different numbers of products, so these are not ranked.'}
+      </p>
+      {groups.map((group) => <Bars {...group} heads={['median', 'peak MB']} timed />)}
+      <p class="foot">
+        {modelName(model)}, {(model.bytes / 1e6).toFixed(1)} MB. Median of {repeat} runs, each in a new process. Bars share a scale within one language only.
+        {alone.length > 0 && ` There is nothing to compare slopifc with in ${list(alone)} yet.`}
+      </p>
+    </div>
+  ))}
+</section>
+
+<script>
+  import { time } from '../lib/format'
+
+  const section = document.querySelector<HTMLElement>('#speed')!
+  const buttons = [...section.querySelectorAll<HTMLButtonElement>('.prompt button')]
+  const chosen = (key: 'what' | 'model') => buttons.find((b) => b.dataset[key] && b.ariaPressed === 'true')!.dataset[key]
+
+  for (const button of buttons) {
+    button.addEventListener('click', () => {
+      for (const other of button.parentElement!.querySelectorAll('button')) other.ariaPressed = String(other === button)
+      for (const panel of section.querySelectorAll<HTMLElement>('.panel')) {
+        panel.hidden = panel.dataset.what !== chosen('what') || panel.dataset.model !== chosen('model')
+      }
+    })
+  }
+
+  // The crosshair reads the time under the cursor, on that language's scale.
+  const hair = document.createElement('div')
+  hair.className = 'hair'
+  section.addEventListener('pointermove', (event) => {
+    const group = (event.target as Element).closest<HTMLElement>('.timed')
+    if (!group) return hair.remove()
+    const track = group.querySelector('.track')!.getBoundingClientRect()
+    const share = (event.clientX - track.left) / track.width
+    if (!(share >= 0 && share <= 1)) return hair.remove()
+    if (hair.parentNode !== group) group.append(hair)
+    hair.style.left = `${event.clientX - group.getBoundingClientRect().left}px`
+    hair.dataset.at = time(share * Number(group.dataset.full))
+  })
+  section.addEventListener('pointerleave', () => hair.remove())
+</script>

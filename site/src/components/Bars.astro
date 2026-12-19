@@ -1,0 +1,34 @@
+---
+// Bars for one language. They share a scale, so they are never compared with another language's.
+interface Bar {
+  label: string
+  details?: string[]
+  us: boolean
+  value: number | null
+  text: string
+  side?: string
+  title?: string
+}
+interface Props {
+  language: string
+  heads: [string, string]
+  bars: Bar[]
+  full: number
+  timed?: boolean
+}
+const { language, heads, bars, full, timed = false } = Astro.props
+---
+<div class:list={['group', { timed }]} data-full={timed ? full : undefined}>
+  <div class="row head"><h3>{language}</h3><span class="track"></span><span class="num">{heads[0]}</span><span class="num">{heads[1]}</span></div>
+  {bars.map((bar) => (
+    <div class:list={['row', { us: bar.us }]} title={bar.title}>
+      <span class="name">{bar.label}{bar.details?.map((text) => <small>{text}</small>)}</span>
+      {bar.value === null
+        ? <Fragment><span class="track quiet">{bar.text}</span><span></span><span></span></Fragment>
+        : <Fragment>
+            <span class="track"><div class="bar" style={`width:${((100 * bar.value) / full).toFixed(2)}%`}></div></span>
+            <span class="num">{bar.text}</span><span class="num quiet">{bar.side}</span>
+          </Fragment>}
+    </div>
+  ))}
+</div>

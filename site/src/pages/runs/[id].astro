@@ -1,0 +1,7 @@
+---
+import Results from '../../components/Results.astro'
+import { runs } from '../../lib/runs'
+
+export const getStaticPaths = () => runs.map((run) => ({ params: { id: run.id }, props: { run } }))
+---
+<Results run={Astro.props.run} />

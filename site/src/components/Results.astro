@@ -1,0 +1,103 @@
+---
+import Bars from './Bars.astro'
+import Speed from './Speed.astro'
+import Sheet from '../layouts/Sheet.astro'
+import { list, number, plural } from '../lib/format'
+import { byLanguage, engine, oneEach, revision, runs, type Run } from '../lib/runs'
+
+const { run } = Astro.props as { run: Run }
+const latest = run === runs[0]
+const { data, geometry, ids, roundtrip } = run
+
+const checks = byLanguage(run, Object.keys(ids.engines))
+const scores = new Set(run.engines.filter((e) => e.slopifc && e.name in ids.engines).map((e) => ids.engines[e.name]))
+const apart = oneEach(run, Object.keys(geometry.engines))
+const us = apart.find((e) => e.slopifc)
+const silent = us && geometry.engines[us.name]
+const values = oneEach(run, Object.keys(data.engines))
+const saved = oneEach(run, Object.keys(roundtrip.engines))
+---
+<Sheet
+  title={latest ? 'ifc-bench' : `ifc-bench, slopifc ${revision(run)}`}
+  description="IFC engines compared like for like: speed, IDS checks, geometry and attribute values."
+  sheet="Results"
+  run={run}
+>
+  <div class="hero">
+    <div>
+      <h1>IFC engines,<br />like for like</h1>
+      <p class="quiet">The same files through every engine, compared within the language you would call it from. Made by the author of slopifc, including where slopifc loses.</p>
+    </div>
+    <figure>
+      <img src="/house.svg" width="802" height="523" alt="Wireframe of the FZK-Haus model" />
+      <figcaption>FZK-Haus, one of the models timed below. Model: IAI / Karlsruhe Institute of Technology (KIT)</figcaption>
+    </figure>
+  </div>
+
+  <Speed run={run} />
+
+  <section>
+    <h2>IDS checks</h2>
+    <p class="quiet">Official buildingSMART cases with a known answer. Correct verdicts out of {number(ids.cases)}.</p>
+    {checks.groups.map(({ language, engines }) => (
+      <Bars language={language} heads={['correct', 'share']} full={ids.cases} bars={
+        engines.map((e) => ({
+          label: e.label, us: e.slopifc, value: ids.engines[e.name], text: number(ids.engines[e.name]),
+          side: `${((100 * ids.engines[e.name]) / ids.cases).toFixed(1)}%`, details: e.name === 'ifcopenshell' ? ['with IfcTester'] : [],
+        })).sort((a, b) => b.value - a.value)
+      } />
+    ))}
+    {checks.alone.length > 0 && (
+      <p class="foot">There is nothing to compare slopifc with in {list(checks.alone)} yet.{scores.size === 1 && ' It scores the same in every language.'}</p>
+    )}
+  </section>
+
+  <section>
+    <h2>Geometry agreement</h2>
+    <p class="quiet">Products where one engine stands apart from most others, in {number(geometry.files)} files. Fewer is better. A majority is evidence, not proof.</p>
+    <div class="scroll"><table>
+      <thead><tr><th>Engine</th><th>Draws nothing</th><th>Another shape</th><th>Shape others lack</th></tr></thead>
+      <tbody>{apart.map((e) => {
+        const counts = geometry.engines[e.name]
+        return <tr><td>{e.label}</td><td>{number(counts.missing)}</td><td>{number(counts.differs)}</td><td>{number(counts.extra)}</td></tr>
+      })}</tbody>
+    </table></div>
+    {silent && silent.reported > 0 && <p class="foot">slopifc itself reports {number(silent.reported)} of the {number(silent.missing)} products it doesn't draw. The rest are missing without a warning.</p>}
+  </section>
+
+  <section>
+    <h2>Attribute values</h2>
+    <p class="quiet">Every attribute of every entity in {number(data.files)} files, compared with {engine(run, data.reference).label}. A difference does not say who is right.</p>
+    <div class="scroll"><table>
+      <thead><tr><th>Engine</th><th>Values compared</th><th>Differences not explained</th></tr></thead>
+      <tbody>{values.map((e) => {
+        const counts = data.engines[e.name]
+        return <tr><td>{e.label}</td><td class:list={{ quiet: !counts.values }}>{counts.values ? number(counts.values) : 'entities only'}</td><td>{number(counts.unexplained)}</td></tr>
+      })}</tbody>
+    </table></div>
+    <p class="foot">
+      Known differences, such as two ways to write true, are listed under <a href="/method/#differences">Method</a>.
+      {data.refused.map(({ by, opened_by, files }) => ` ${plural(files, 'file')} that slopifc opens in ${engine(run, opened_by).language} ${files === 1 ? 'is' : 'are'} refused in ${engine(run, by).language}.`)}
+    </p>
+  </section>
+
+  <section>
+    <h2>Save and reopen</h2>
+    <p class="quiet">{number(roundtrip.models)} models saved unchanged, then compared with the original by an engine that did not write them.</p>
+    <div class="scroll"><table>
+      <thead><tr><th>Saved by</th><th>Unchanged</th><th>Changed</th><th>Failed</th><th>Can't compare</th></tr></thead>
+      <tbody>{saved.map((e) => {
+        const r = roundtrip.engines[e.name]
+        return <tr><td>{e.label} <small>read by {engine(run, r.reader).label}</small></td><td>{number(r.preserved)}</td><td>{number(r.changed)}</td><td>{number(r.failed)}</td><td>{number(r.unreadable)}</td></tr>
+      })}</tbody>
+    </table></div>
+  </section>
+</Sheet>
+
+<script>
+  const select = (id: string) => document.querySelector<HTMLSelectElement>(`#${id}`)!
+  const revision = select('revision')
+  const against = select('against')
+  revision.addEventListener('change', () => { location.href = `/runs/${revision.value}/` })
+  against.addEventListener('change', () => { if (against.value) location.href = `/versions/?from=${against.value}&to=${revision.value}` })
+</script>

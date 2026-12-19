@@ -1,0 +1,92 @@
+---
+// All revisions are in the page; the title block chooses which two are shown.
+import Sheet from '../layouts/Sheet.astro'
+import { change } from '../lib/change'
+import { figures, type Entry } from '../lib/figures'
+import { day, revision, runs } from '../lib/runs'
+
+const to = runs[0]
+const from = runs[1]
+const shown = (id: string) => id === to.id || id === from?.id
+const entries = new Map(runs.map((run) => [run.id, new Map(figures(run).map((entry) => [entry.key, entry]))]))
+const rows = new Map<string, Entry>()
+for (const found of entries.values()) for (const [key, entry] of found) if (!rows.has(key)) rows.set(key, entry)
+const sections = [...Map.groupBy(rows.values(), (entry) => entry.section)]
+const others = [...new Map(runs.flatMap((run) => run.engines.filter((e) => !e.slopifc).map((e) => [e.name, e.label])))]
+// The older revision is on the left.
+const columns = [...runs].reverse()
+---
+<Sheet title="Versions, ifc-bench" description="What changed between two versions of slopifc and the other IFC engines." sheet="Versions" run={to} against={from}>
+  <h1>What changed</h1>
+  <p class="quiet">
+    {runs.length < 2 ? 'Only one revision has been measured so far. The next one will be compared with it here.'
+      : 'Choose two revisions in the title block. A time only counts as changed when the ranges of the two measurements do not overlap.'}
+  </p>
+  <div class="scroll"><table id="versions">
+    <tbody>
+      <tr class="part"><th colspan={columns.length + 2}>Measured</th></tr>
+      <tr>
+        <td>slopifc</td>
+        {columns.map((run) => <td data-run={run.id} data-cpu={run.machine.cpu} hidden={!shown(run.id)}><a href={`/runs/${run.id}/`}>{revision(run)}</a><br /><small>{day(run.created)}</small></td>)}
+        <td class="quiet"></td>
+      </tr>
+      {others.map(([name, label]) => (
+        <tr>
+          <td>{label}</td>
+          {columns.map((run) => <td data-run={run.id} hidden={!shown(run.id)}>{run.engines.find((e) => e.name === name)?.version?.split(', ').map((part) => <div>{part}</div>)}</td>)}
+          <td class="quiet"></td>
+        </tr>
+      ))}
+    </tbody>
+    {sections.map(([section, list]) => (
+      <tbody>
+        <tr class="part"><th colspan={columns.length + 2}>{section}</th></tr>
+        {list.map((row) => {
+          const cells = columns.map((run) => ({ run, entry: entries.get(run.id)!.get(row.key) }))
+          const result = from && change(entries.get(from.id)!.get(row.key)?.figure ?? null, entries.get(to.id)!.get(row.key)?.figure ?? null, row, from.machine.cpu === to.machine.cpu)
+          return (
+            <tr data-kind={JSON.stringify({ better: row.better, timed: row.timed })}>
+              <td>{row.label} <small>{row.detail}</small></td>
+              {cells.map(({ run, entry }) => <td data-run={run.id} data-figure={JSON.stringify(entry?.figure ?? null)} hidden={!shown(run.id)}>{entry?.text}</td>)}
+              <td class:list={['change', { quiet: !result?.clear }]}>{result?.text}</td>
+            </tr>
+          )
+        })}
+      </tbody>
+    ))}
+  </table></div>
+</Sheet>
+
+<script>
+  import { change, type Figure, type Kind } from '../lib/change'
+
+  const table = document.querySelector('#versions')!
+  const to = document.querySelector<HTMLSelectElement>('#revision')!
+  const from = document.querySelector<HTMLSelectElement>('#against')!
+  const cell = (row: Element, run: string) => row.querySelector<HTMLElement>(`[data-run="${CSS.escape(run)}"]`)!
+
+  function show() {
+    for (const td of table.querySelectorAll<HTMLElement>('[data-run]')) td.hidden = td.dataset.run !== to.value && td.dataset.run !== from.value
+    const cpu = (run: string) => cell(table, run).dataset.cpu
+    for (const row of table.querySelectorAll<HTMLElement>('[data-kind]')) {
+      const figure = (run: string): Figure | null => JSON.parse(cell(row, run).dataset.figure!)
+      const result = change(figure(from.value), figure(to.value), JSON.parse(row.dataset.kind!) as Kind, cpu(from.value) === cpu(to.value))
+      const target = row.querySelector('.change')!
+      target.textContent = result.text
+      target.classList.toggle('quiet', !result.clear)
+    }
+  }
+
+  if (from.value) {
+    const asked = new URLSearchParams(location.search)
+    for (const [select, key] of [[to, 'to'], [from, 'from']] as const) {
+      const id = asked.get(key)
+      if (id && [...select.options].some((option) => option.value === id)) select.value = id
+      select.addEventListener('change', () => {
+        history.replaceState(null, '', `?from=${from.value}&to=${to.value}`)
+        show()
+      })
+    }
+    show()
+  }
+</script>
