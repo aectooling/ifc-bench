@@ -1,0 +1,10 @@
+.cache/
+.venv/
+results/
+node_modules/
+bin/
+obj/
+__pycache__/
+*.pyc
+.pytest_cache/
+.build/

@@ -1,0 +1,61 @@
+"""Shared by the Python adapters: arguments, result line and mesh statistics. See docs/protocol.md."""
+import argparse
+import json
+import math
+import sys
+import time
+
+
+def arguments():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("operation", choices=["data", "geometry", "time", "save", "ids"])
+    parser.add_argument("file")
+    parser.add_argument("--rows", action="store_true")
+    parser.add_argument("--origin", action="store_true")
+    parser.add_argument("--what", choices=["open", "extract", "geometry"])
+    parser.add_argument("--warm")
+    parser.add_argument("--out")
+    parser.add_argument("--ids")
+    return parser.parse_args()
+
+
+def run(operations):
+    args = arguments()
+    try:
+        result = {"ok": True, **operations[args.operation](args)}
+    except Exception as error:
+        result = {"ok": False, "error": f"{type(error).__name__}: {error}"[:400], **getattr(error, "extra", {})}
+    sys.stdout.write("\n@@" + json.dumps(result) + "\n")
+    sys.stdout.flush()
+
+
+def timed(work):
+    started = time.perf_counter()
+    value = work()
+    return value, (time.perf_counter() - started) * 1e3
+
+
+class Meshes:
+    """Accumulates triangles, signed volume and bounds per product. Vertices are world metres, Z up."""
+
+    def __init__(self):
+        self.products = {}
+
+    def add(self, product, type_name, vertices, triangles):
+        import numpy as np
+        entry = self.products.setdefault(str(product), {
+            "type": type_name.upper(), "triangles": 0, "volume": 0.0, "min": [math.inf] * 3, "max": [-math.inf] * 3})
+        if not len(triangles):
+            return
+        v = np.asarray(vertices, dtype=np.float64)
+        t = np.asarray(triangles, dtype=np.int64)
+        used = v[np.unique(t)]
+        centred = v - used.mean(axis=0)  # avoids cancellation far from the origin
+        a, b, c = centred[t[:, 0]], centred[t[:, 1]], centred[t[:, 2]]
+        entry["volume"] += float(np.einsum("ij,ij->i", a, np.cross(b, c)).sum() / 6)
+        entry["triangles"] += len(t)
+        entry["min"] = [min(x, float(y)) for x, y in zip(entry["min"], used.min(axis=0))]
+        entry["max"] = [max(x, float(y)) for x, y in zip(entry["max"], used.max(axis=0))]
+
+    def result(self):
+        return {key: value for key, value in self.products.items() if value["triangles"]}

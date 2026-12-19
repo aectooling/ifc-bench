@@ -1,0 +1,37 @@
+# Models are downloaded from their publishers at a pinned commit and never
+# redistributed here. Read each licence before reusing a file elsewhere.
+
+[buildingsmart-samples]
+repo = "https://github.com/buildingSMART/Certification-datasets"
+commit = "5030f652e85d3e679b392fcb38bfa3328d6d9f79"
+paths = ["/*"]
+licence = "CC-BY-4.0"
+about = "Official sample scenes in IFC2X3, IFC4 and IFC4X3."
+
+[buildingsmart-rules]
+repo = "https://github.com/buildingSMART/ifc-gherkin-rules"
+commit = "981a20665ea362847b6e8c68d38038a32daef5ae"
+paths = ["/test/files"]
+licence = "MIT"
+about = "Small files for the IFC Validation Service. Many are invalid on purpose."
+
+[buildingsmart-ids]
+repo = "https://github.com/buildingSMART/IDS"
+commit = "870f9c4e6e8f414e737b4d84ca1aa9b46fc6c8f3"
+paths = ["/Documentation/ImplementersDocumentation/TestCases"]
+licence = "CC-BY-ND-4.0"
+about = "IDS test cases. The file name starts with the expected verdict: pass, fail or invalid."
+
+[web-ifc-models]
+repo = "https://github.com/ThatOpen/engine_web-ifc"
+commit = "0512aca622faa8762675ba330f723c7c6221abea"
+paths = ["/tests/ifcfiles/public"]
+licence = "MPL-2.0 repository; rights to individual models vary"
+about = "The real building and bridge models most IFC engines benchmark against."
+
+[web-ifc-fixtures]
+repo = "https://github.com/ThatOpen/engine_web-ifc"
+commit = "0512aca622faa8762675ba330f723c7c6221abea"
+paths = ["/tests/functional/fixtures"]
+licence = "MPL-2.0"
+about = "Small difficult geometry cases and malformed input."

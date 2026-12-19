@@ -1,0 +1,29 @@
+[project]
+name = "ifc-bench"
+version = "0.1.0"
+description = "Agreement and speed tests for slopifc against other IFC engines"
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.12,<3.14"
+dependencies = [
+  "ifcopenshell==0.9.0.post1",
+  "ifctester",
+  "numpy>=2",
+  "psutil>=6",
+]
+
+[project.scripts]
+bench = "ifc_bench.cli:main"
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["ifc_bench"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
