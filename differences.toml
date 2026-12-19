@@ -133,3 +133,13 @@ kind = "no majority"
 entity = "IFCSTRUCTURALSURFACEMEMBER"
 verdict = "convention"
 reason = "The structural analysis model, not a building part. slopifc and xbim leave it out, IfcOpenShell and web-ifc draw a flat face, ifc-lite gives it a thickness."
+
+[[difference]]
+id = "surface-model-orientation"
+command = "geometry"
+engines = ["slopifc-*"]
+kind = "differs"
+entity = "IFCFLOWTERMINAL"
+file = "*/advanced_model.ifc"
+verdict = "convention"
+reason = "Light fixtures modelled as an IfcFaceBasedSurfaceModel, a set of faces and not a solid. The triangles and bounds are the same. slopifc and web-ifc keep the faces' direction as written, the other engines turn them, which changes the sum the bench takes as volume."
