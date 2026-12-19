@@ -9,6 +9,7 @@ from html import escape
 from pathlib import Path
 
 from .engines import ENGINES
+from .publish import apart as leaves_majority
 from .run import RESULTS
 
 SHOWN = 12  # unexplained groups listed per section; the JSON has all of them
@@ -123,11 +124,7 @@ def geometry(result: dict) -> str:
     votes, total = result["votes"], sum(result["votes"].values()) or 1
     labels = {"agree": "every engine agrees", "majority": "most engines agree", "no majority": "no majority", "too few engines": "two engines, which differ"}
     rows = [[labels[name], number(votes[name]), f"{votes[name] / total:.1%}", votes[name] / total] for name in labels if votes.get(name)]
-    alone = {engine: {"missing": 0, "differs": 0, "extra": 0} for engine in result["engines"]}
-    for group in result["groups"]:
-        if group["kind"] in ("missing", "differs", "extra"):
-            for engine in group["engines"]:
-                alone[engine][group["kind"]] += group["count"]
+    alone = leaves_majority(result)
     silent = sum(g["count"] for g in result["groups"] if g["missed"] and g["report"] == "silent")
     bindings = result["bindings"]
     apart = {name: {mode: 0 for mode in bindings["modes"]} for name in bindings["engines"]}

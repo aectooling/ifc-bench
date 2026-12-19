@@ -23,6 +23,7 @@ uv run bench fetch       # download the models, about 700 MB
 uv run bench build       # clone slopifc and build its bindings, several minutes the first time
 uv run bench ids         # any command below; this one takes about a minute
 uv run bench report      # results/report.html from the latest results
+uv run bench publish     # add the latest results to the results site
 ```
 
 | Command | Question it answers |
@@ -102,8 +103,22 @@ a shuffled order, and peak memory is measured in a separate run. An engine that 
 or returns nothing is shown as not comparable, not as fast. Run it on a quiet machine:
 the report says when the machine was busy.
 
-This README quotes no speed comparison on purpose. Engines do not yet cover the same
-geometry, and a time for less work is not a faster time.
+A time for less work is not a faster time. So the results site ranks times only when the
+engines found the same number of products, and only within one language.
+
+## Results site
+
+[`site/`](./site) is a static [Astro](https://astro.build) site. Every page is built from
+the runs in `site/src/data/runs`, one small file per run.
+
+```bash
+uv run bench publish     # needs a complete run of all five commands on one slopifc commit
+cd site && bun install && bun run dev
+```
+
+Commit the new file and push to `main`: the host rebuilds the site. On Vercel, set the
+root directory to `site`. A new engine appears by itself once `ifc_bench/engines.py` gives
+its label and language. `site/scripts` draws the font and the house.
 
 ## Models
 

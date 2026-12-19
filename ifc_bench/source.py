@@ -69,8 +69,11 @@ def tree_id(path: Path) -> str:
 
 
 def identity(path: Path) -> dict[str, object]:
+    version = re.search(r'\.version\s*=\s*"([^"]+)"', (path / "build.zig.zon").read_text(encoding="utf-8"))
     return {
+        "version": version and version.group(1),
         "commit": git("rev-parse", "HEAD", cwd=path),
+        "committed": git("show", "-s", "--format=%cI", "HEAD", cwd=path),
         "dirty": bool(git("status", "--porcelain", cwd=path)),
         "tree": tree_id(path),
     }

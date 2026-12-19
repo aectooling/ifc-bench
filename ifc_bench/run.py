@@ -10,7 +10,7 @@ from pathlib import Path
 
 import psutil
 
-from .engines import Engine
+from .engines import Engine, versions
 from .source import Build, SourceError
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -62,8 +62,17 @@ def parse_result(stdout: bytes, stderr: bytes, code: int) -> dict:
     return json.loads(lines[-1][2:])
 
 
+def processor() -> str:
+    """The name people know. On Windows Python only gives the family and model numbers."""
+    if os.name != "nt":
+        return platform.processor()
+    import winreg
+    with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"HARDWARE\DESCRIPTION\System\CentralProcessor\0") as key:
+        return winreg.QueryValueEx(key, "ProcessorNameString")[0].strip()
+
+
 def machine() -> dict[str, object]:
-    return {"os": platform.platform(), "cpu": platform.processor(), "cores": os.cpu_count(), "python": platform.python_version()}
+    return {"os": platform.platform(), "cpu": processor(), "cores": os.cpu_count(), "python": platform.python_version()}
 
 
 def write_result(name: str, build: Build, body: dict) -> Path:
@@ -71,7 +80,7 @@ def write_result(name: str, build: Build, body: dict) -> Path:
     RESULTS.mkdir(exist_ok=True)
     path = RESULTS / f"{name}.json"
     record = {"name": name, "created": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-              "slopifc": build.info, "machine": machine(), **body}
+              "slopifc": build.info, "versions": versions(), "machine": machine(), **body}
     path.write_text(json.dumps(record, indent=1, ensure_ascii=False), encoding="utf-8")
     print(f"wrote {path.relative_to(ROOT)}")
     return path

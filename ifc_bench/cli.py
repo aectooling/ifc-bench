@@ -26,6 +26,7 @@ def main(argv: list[str] | None = None) -> int:
     fetch_command = sub.add_parser("fetch", help="download the pinned models")
     fetch_command.add_argument("names", nargs="*", help="corpus names; default: all")
     sub.add_parser("report", help="write results/report.html from the latest results")
+    sub.add_parser("publish", help="add the latest results to the results site")
     for name, (module, about) in COMMANDS.items():
         import_module(f".{module}", __package__).add_arguments(sub.add_parser(name, help=about))
     args = parser.parse_args(argv)
@@ -38,8 +39,8 @@ def main(argv: list[str] | None = None) -> int:
                     parser.error(f"unknown corpus {name!r}; choose from {', '.join(known)}")
                 corpus.fetch(known[name])
             return 0
-        if args.command == "report":
-            return import_module(".report", __package__).main()
+        if args.command in ("report", "publish"):
+            return import_module(f".{args.command}", __package__).main()
         path = source.resolve(args.slopifc)
         if args.command == "build":
             wanted = tuple(args.only.split(",")) if args.only else source.BINDINGS
