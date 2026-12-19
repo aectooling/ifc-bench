@@ -24,7 +24,8 @@ def run(operations):
     try:
         result = {"ok": True, **operations[args.operation](args)}
     except Exception as error:
-        result = {"ok": False, "error": f"{type(error).__name__}: {error}"[:400], **getattr(error, "extra", {})}
+        extra = getattr(error, "extra", None)  # ours is a dict; slopifc's own errors have an `extra` too
+        result = {"ok": False, "error": f"{type(error).__name__}: {error}"[:400], **(extra if isinstance(extra, dict) else {})}
     sys.stdout.write("\n@@" + json.dumps(result) + "\n")
     sys.stdout.flush()
 

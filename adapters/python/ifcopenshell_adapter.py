@@ -79,24 +79,27 @@ def geometry(args):
     return {"ms": ms, "products": meshes.result(), "flagged": None, "flagged_truncated": False}
 
 
+def extract(model):
+    return [(e.is_a(), e.GlobalId, e.Name) for e in model.by_type("IfcProduct")]
+
+
+def triangulate(model):
+    found = set()
+    for shape in shapes(model, False):
+        shape.geometry.verts_buffer
+        if shape.geometry.faces_buffer:
+            found.add(shape.id)
+    return found
+
+
 def time(args):
-    ifcopenshell.open(args.warm)
+    work = {"open": lambda model: None, "extract": extract, "geometry": triangulate}[args.what]
+    work(ifcopenshell.open(args.warm))
     model, ms = common.timed(lambda: ifcopenshell.open(args.file))
     if args.what == "open":
         return {"ms": ms, "items": sum(1 for _ in model)}
-    if args.what == "extract":
-        rows, ms = common.timed(lambda: [(e.is_a(), e.GlobalId, e.Name) for e in model.by_type("IfcProduct")])
-        return {"ms": ms, "items": len(rows)}
-
-    def build():
-        count = 0
-        for shape in shapes(model, False):
-            shape.geometry.verts_buffer, shape.geometry.faces_buffer
-            count += 1
-        return count
-
-    count, ms = common.timed(build)
-    return {"ms": ms, "items": count}
+    found, ms = common.timed(lambda: work(model))
+    return {"ms": ms, "items": len(found)}
 
 
 def save(args):
@@ -111,9 +114,8 @@ def ids(args):
     except Exception as error:
         error.extra = {"invalid": True}
         raise
-    specifications.validate(ifcopenshell.open(args.file), should_filter_version=True)
-    return {"specifications": [("pass" if s.status else "fail") if s.is_ifc_version else "skipped"
-                               for s in specifications.specifications]}
+    specifications.validate(ifcopenshell.open(args.file))  # its default evaluates every ifcVersion
+    return {"specifications": ["pass" if s.status else "fail" for s in specifications.specifications]}
 
 
 common.run({"data": data, "geometry": geometry, "time": time, "save": save, "ids": ids})

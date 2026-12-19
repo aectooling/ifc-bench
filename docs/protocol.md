@@ -72,8 +72,9 @@ restored to world; only adapters with the `origin` capability receive it.
 
 ### `time <file> --what open|extract|geometry --warm <small file>`
 
-Read the file into memory, do one untimed open of the warm-up file, then time
-**only** the named operation with a monotonic clock.
+First run the named operation once on the warm-up file, untimed, so that loading and
+compiling the library's own code stays out of the result. Then read the file into
+memory and time **only** the named operation with a monotonic clock.
 
 ```json
 {"ok": true, "ms": 12.5, "items": 34268}
@@ -83,10 +84,11 @@ Read the file into memory, do one untimed open of the warm-up file, then time
 |---|---|---|
 | `open` | bytes to a usable model (the path, if the library only takes paths) | entity count |
 | `extract` | type, GlobalId and Name of every `IfcProduct`, as host-language strings | products |
-| `geometry` | triangles for every product, readable by the host language | mesh instances |
+| `geometry` | triangles for every product, readable by the host language | products with triangles |
 
-Use the fastest approach the library documents for that job. Peak memory is
-measured from outside the process.
+Use the fastest approach the library documents for that job. If it can move a model
+that lies far from the origin, let it: that is how a viewer would call it. Peak
+memory is measured from outside the process.
 
 ### `save <file> --out <path>`
 
@@ -98,5 +100,5 @@ Open, save unchanged, exit. `{"ok": true}`
 {"ok": true, "specifications": ["pass", "fail", "skipped"]}
 ```
 
-In document order. A specification that doesn't apply to the file's schema is
-`skipped`. If the IDS itself is rejected, return `{"ok": false, "invalid": true, "error": "..."}`.
+In document order. Use `skipped` when the library chose not to evaluate a
+specification. If the IDS itself is rejected, return `{"ok": false, "invalid": true, "error": "..."}`.

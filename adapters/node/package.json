@@ -1,0 +1,11 @@
+{
+  "name": "ifc-bench-node-adapters",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@ifc-lite/export": "7.2.0",
+    "@ifc-lite/geometry": "10.1.0",
+    "@ifc-lite/parser": "11.4.3",
+    "web-ifc": "0.0.81"
+  }
+}

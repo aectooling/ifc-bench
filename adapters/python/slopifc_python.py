@@ -79,17 +79,19 @@ def geometry(args):
 
 
 def time(args):
+    import numpy  # noqa: F401  (imported by the binding on first use; keep it out of the timer)
+    work = {
+        "open": lambda model: None,
+        "extract": lambda model: [(e.type, e.GlobalId, e.Name) for e in model.by_type("IfcProduct")],
+        "geometry": lambda model: model.prepare_geometry(slopifc.GeometryOptions(coordinate_to_origin=True)),
+    }[args.what]
+    work(slopifc.open_bytes(Path(args.warm).read_bytes()))
     raw = Path(args.file).read_bytes()
-    slopifc.open_bytes(Path(args.warm).read_bytes()).close()
     model, ms = common.timed(lambda: slopifc.open_bytes(raw))
     if args.what == "open":
         return {"ms": ms, "items": len(model)}
-    if args.what == "extract":
-        rows, ms = common.timed(lambda: [(e.type, e.GlobalId, e.Name) for e in model.by_type("IfcProduct")])
-        return {"ms": ms, "items": len(rows)}
-    import numpy  # noqa: F401  (imported by the binding on first use; keep it out of the timer)
-    prepared, ms = common.timed(model.prepare_geometry)
-    return {"ms": ms, "items": len(prepared.instances)}
+    found, ms = common.timed(lambda: work(model))
+    return {"ms": ms, "items": len(found) if args.what == "extract" else len(set(found.instances.entity_indices.tolist()))}
 
 
 def save(args):
@@ -99,8 +101,14 @@ def save(args):
 
 
 def ids(args):
+    from slopifc.ids import compile_ids
+    try:
+        program = compile_ids(Path(args.ids).read_text(encoding="utf-8-sig"))
+    except Exception as error:
+        error.extra = {"invalid": True}
+        raise
     with slopifc.open_for_edit(args.file) as model:
-        report = model.run_ids(Path(args.ids).read_text(encoding="utf-8-sig"))
+        report = model.run_ids(program)
     return {"specifications": [s["status"] for s in report["specifications"]]}
 
 

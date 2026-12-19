@@ -5,7 +5,7 @@ import argparse
 import sys
 from importlib import import_module
 
-from . import corpus, source
+from . import corpus, deps, source
 
 # Each module offers add_arguments(parser) and main(args, build) -> exit code.
 COMMANDS = {
@@ -49,6 +49,7 @@ def main(argv: list[str] | None = None) -> int:
             build = source.build(path, wanted, args.force)
             print(f"ready: {build.path} at {build.info['commit']}{' with uncommitted changes' if build.info['dirty'] else ''}")
             return 0
+        deps.install()
         module = import_module(f".{COMMANDS[args.command][0]}", __package__)
         return module.main(args, path)
     except source.SourceError as error:

@@ -1,0 +1,182 @@
+# Differences between engines that a person has looked at and can explain.
+# They are counted in every report, never hidden. How an entry is matched:
+# ifc_bench/agree.py (Reviewed). What each `cause` means: ifc_bench/agree_data.py (Source)
+# and the docstring of ifc_bench/agree_geometry.py.
+#
+# verdict   convention      both are right and write it differently
+#           slopifc gap     slopifc should do better
+#           other engine    slopifc is right
+#           open question   the cause is known, who is right is not
+#
+# Keep entries narrow: match a cause, or name the files. Never add a catch-all.
+# A slopifc gap must also match report = "flagged", so that a product slopifc drops
+# without saying so is never excused.
+
+# --- data -------------------------------------------------------------------------------------
+
+[[difference]]
+id = "schema-name-ifc4x3"
+command = "data"
+engines = ["ifcopenshell", "*"]
+kind = "schema"
+cause = "spelling"
+verdict = "convention"
+reason = "IfcOpenShell's `schema` shortens IFC4X3_ADD2 to IFC4X3. Both name ISO 16739-1:2024."
+
+[[difference]]
+id = "boolean-binary-spelling"
+command = "data"
+engines = ["ifcopenshell", "*"]
+kind = "value"
+cause = "spelling"
+verdict = "convention"
+reason = "The same value in another notation. slopifc returns booleans and logicals as the file's letters T, F and U, IfcOpenShell as true, false and 'UNKNOWN'. IfcOpenShell returns binaries as a bit string, slopifc as bytes with a bit length."
+
+[[difference]]
+id = "dangling-reference"
+command = "data"
+engines = ["ifcopenshell", "*"]
+kind = "value"
+cause = "dangling reference"
+verdict = "open question"
+reason = "Invalid file: the attribute refers to an id that is not defined. IfcOpenShell returns null, or the list without that item, which hides the problem. slopifc's Python binding raises KeyError for the whole attribute, so the valid items of a list can't be read either; other bindings and engines return the id."
+
+[[difference]]
+id = "invalid-enumeration-value"
+command = "data"
+engines = ["ifcopenshell", "*"]
+kind = "value"
+cause = "invalid enumeration value"
+verdict = "convention"
+reason = "Invalid file: the value is not in the attribute's enumeration, or the attribute is not an enumeration. IfcOpenShell returns null, the other engine the value as written."
+
+[[difference]]
+id = "wrong-attribute-count"
+command = "data"
+engines = ["ifcopenshell", "*"]
+kind = "arity"
+cause = "wrong attribute count"
+verdict = "convention"
+reason = "Invalid file: the record has more or fewer attributes than its schema. IfcOpenShell cuts or fills the list to the schema's length, the other engine returns the attributes as written."
+
+[[difference]]
+id = "type-not-in-schema"
+command = "data"
+engines = ["ifcopenshell", "*"]
+kind = ["count", "types", "entity"]
+cause = "unknown type"
+verdict = "convention"
+reason = "Invalid file: it uses entity types its declared schema does not have. IfcOpenShell leaves them out, the other engine keeps them."
+
+[[difference]]
+id = "reference-to-type-not-in-schema"
+command = "data"
+engines = ["ifcopenshell", "*"]
+kind = "value"
+cause = "reference to unknown type"
+verdict = "convention"
+reason = "Follows from type-not-in-schema: IfcOpenShell left the entity out, so references to it become null or disappear from the list."
+
+[[difference]]
+id = "schema-ifcopenshell-lacks"
+command = "data"
+engines = ["ifcopenshell", "*"]
+kind = "open"
+reference = "SchemaError: Unsupported schema: *"
+other = "opened"
+verdict = "other engine"
+reason = "IfcOpenShell only has IFC2X3, IFC4 and IFC4X3_ADD2, and refuses the interim schema names between them."
+
+# --- geometry ---------------------------------------------------------------------------------
+
+[[difference]]
+id = "polygonal-half-space"
+command = "geometry"
+engines = ["slopifc-*"]
+kind = "missing"
+report = "flagged"
+file = ["*/duplex.ifc", "*/AC20-FZK-Haus.ifc", "*/dental_clinic.ifc", "*/beam-halfspace.ifc"]
+ids = [4287, 4399, 4465, 24596, 60012, 67828, 433, 835, 864, 927, 1951, 1954, 2092, 456323]
+verdict = "slopifc gap"
+reason = "Clipped by an IfcPolygonalBoundedHalfSpace. slopifc reports unsupported_boolean: unsupported_operand and leaves the whole product out; the other engines agree on its shape."
+
+[[difference]]
+id = "polygonal-half-space-issue-129"
+command = "geometry"
+engines = ["slopifc-*"]
+kind = "missing"
+report = "flagged"
+file = "*/ISSUE_129_*"
+entity = ["IFCWALLSTANDARDCASE", "IFCCOLUMN", "IFCBEAM"]
+verdict = "slopifc gap"
+reason = "As polygonal-half-space: slopifc reports unsupported_boolean: unsupported_operand for all of these products."
+
+[[difference]]
+id = "opening-not-cut"
+command = "geometry"
+engines = ["slopifc-*"]
+kind = "differs"
+report = "flagged"
+file = ["*/misaligned-opening-*.ifc", "*/wall-openings-*.ifc", "*/duplex.ifc", "*/AC20-FZK-Haus.ifc", "*/dental_clinic.ifc", "*/ISSUE_129_*"]
+ids = [113, 244, 342, 16802, 17040, 18698, 21966, 27421, 31470, 32407, 1311, 2285, 2292, 2301, 2302,
+       7526, 9094, 12381, 59111, 244479, 335218, 296868, 299638]
+verdict = "slopifc gap"
+reason = "slopifc could not subtract one or more openings and kept the product without them, so it is too heavy. It reports opening_fallback: unsupported_opening or boolean_operation_failed."
+
+[[difference]]
+id = "unsupported-representation-items"
+command = "geometry"
+engines = ["slopifc-*"]
+kind = "missing"
+report = "flagged"
+file = ["*/ifc*-circle-curve.ifc", "*/ifc*-ellipse-curve.ifc", "*/ifc4-t-profile.ifc", "*/ifc4-derived-hole.ifc",
+        "*/fixed_reference_swept_ifc*.ifc", "*/surface_curve_swept_ifc*.ifc", "*/elliptical-edge-*-sense.ifc", "*/indexed-polycurve-arc-full.ifc"]
+verdict = "slopifc gap"
+reason = "Test cases for items slopifc does not support and says so (unsupported_item): IfcCircle or IfcEllipse as a whole profile curve, IfcTShapeProfileDef, IfcDerivedProfileDef with a hole, IfcFixedReferenceSweptAreaSolid, IfcSurfaceCurveSweptAreaSolid, elliptical edges, and a trimmed disk sweep along arcs."
+
+[[difference]]
+id = "bare-cylinder-and-cone"
+command = "geometry"
+engines = ["slopifc-*"]
+kind = "extra"
+file = ["*/ifc4-cylinder.ifc", "*/ifc4x3_add2-cylinder.ifc", "*/ifc4-cone.ifc", "*/ifc4x3_add2-cone.ifc"]
+verdict = "other engine"
+reason = "An IfcRightCircularCylinder or IfcRightCircularCone used directly as the body. slopifc and web-ifc draw it, with the volume that follows from its radius and height (50.3 and 16.8 m3); the other engines draw nothing."
+
+[[difference]]
+id = "ifcopenshell-ignores-millimetres"
+command = "geometry"
+engines = ["ifcopenshell"]
+kind = "differs"
+file = "*/wall-with-opening-and-window.ifc"
+verdict = "other engine"
+reason = "The file's length unit is the millimetre. IfcOpenShell returns a wall 3000 m long, all others 3 m."
+
+[[difference]]
+id = "cli-single-precision"
+command = "geometry"
+engines = ["slopifc-python", "slopifc-cli"]
+kind = "binding"
+cause = "single precision"
+verdict = "convention"
+reason = "The OBJ the command line program writes has more digits than the 32-bit vertices of the other bindings."
+
+[[difference]]
+id = "cli-zero-area-triangles"
+command = "geometry"
+engines = ["slopifc-python", "slopifc-cli"]
+kind = "binding"
+what = "triangles"
+cause = "flagged"
+file = ["buildingsmart-samples/*", "*/ISSUE_129_*", "*/dental_clinic.ifc"]
+verdict = "convention"
+reason = "The command line program leaves out triangles without area and reports them (dropped_topology: zero_area_triangle). The other bindings keep them."
+
+[[difference]]
+id = "structural-analysis-surfaces"
+command = "geometry"
+engines = ["*"]
+kind = "no majority"
+entity = "IFCSTRUCTURALSURFACEMEMBER"
+verdict = "convention"
+reason = "The structural analysis model, not a building part. slopifc and xbim leave it out, IfcOpenShell and web-ifc draw a flat face, ifc-lite gives it a thickness."

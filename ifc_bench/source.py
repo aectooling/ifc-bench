@@ -119,13 +119,22 @@ class Build:
 
 def stamp_file(path: Path, binding: str) -> Path:
     key = hashlib.sha256(str(path).encode()).hexdigest()[:12]
+    if binding == "dotnet":  # its output is in adapters/dotnet, one for all checkouts
+        key = "shared"
     return CACHE / "builds" / key / binding
+
+
+def stamp_text(info: dict[str, object], binding: str) -> str:
+    if binding != "dotnet":
+        return str(info["tree"])
+    sources = b"".join((ROOT / "adapters/dotnet" / name).read_bytes() for name in ("bench.csproj", "Program.cs"))
+    return f"{info['tree']} {hashlib.sha256(sources).hexdigest()[:16]}"
 
 
 def build(path: Path, bindings: tuple[str, ...] = BINDINGS, force: bool = False) -> Build:
     """Build the bindings that don't match the current tree. Always the optimized profile."""
     info = identity(path)
-    stale = [b for b in bindings if force or not stamp_file(path, b).is_file() or stamp_file(path, b).read_text() != info["tree"]]
+    stale = [b for b in bindings if force or not stamp_file(path, b).is_file() or stamp_file(path, b).read_text() != stamp_text(info, b)]
     if stale:
         zig = find_zig(path)
         env = {**os.environ, "ZIG": str(zig), "PATH": str(zig.parent) + os.pathsep + os.environ["PATH"]}
@@ -142,7 +151,7 @@ def build(path: Path, bindings: tuple[str, ...] = BINDINGS, force: bool = False)
                 steps[binding]()
                 stamp = stamp_file(path, binding)
                 stamp.parent.mkdir(parents=True, exist_ok=True)
-                stamp.write_text(str(info["tree"]))
+                stamp.write_text(stamp_text(info, binding))
     return Build(path, info)
 
 
