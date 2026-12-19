@@ -142,37 +142,41 @@ static object Geometry(string file)
     {
         var shape = context.ShapeGeometry(instance);
         var mesh = Triangulation(shape);
-        var entry = products.TryGetValue(instance.IfcProductLabel.ToString(), out var found) ? found
-            : products[instance.IfcProductLabel.ToString()] = new(model.Instances[instance.IfcProductLabel].ExpressType.ExpressNameUpper);
-        entry.Add(mesh.Vertices.Select(v => World(instance.Transformation.Transform(v), model.ModelFactors.OneMetre)).ToArray(),
-            mesh.Faces.SelectMany(f => f.Indices).ToArray());
+        var vertices = mesh.Vertices.SelectMany(v => World(instance.Transformation.Transform(v), model.ModelFactors.OneMetre)).ToArray();
+        var indices = mesh.Faces.SelectMany(f => f.Indices).Select(i => (uint)i).ToArray();
+        if (Determinant(instance.Transformation) < 0) Array.Reverse(indices); // a reflected placement turns the winding inside out
+        Product.Of(products, instance.IfcProductLabel, model.Instances[instance.IfcProductLabel].ExpressType.ExpressNameUpper).Add(vertices, indices);
     }
     return new
     {
-        ok = true, ms, products = products.Where(p => p.Value.triangles > 0).ToDictionary(p => p.Key, p => p.Value),
+        ok = true, ms, products = Product.Result(products),
         flagged = (int[]?)null, flagged_truncated = false,
     };
 }
 
 static double[] World(XbimPoint3D point, double metre) => [point.X / metre, point.Y / metre, point.Z / metre];
 
+static double Determinant(XbimMatrix3D m) =>
+    m.M11 * (m.M22 * m.M33 - m.M23 * m.M32) - m.M12 * (m.M21 * m.M33 - m.M23 * m.M31) + m.M13 * (m.M21 * m.M32 - m.M22 * m.M31);
+
 static object Time(string file, string what, string warm)
 {
-    var bytes = File.ReadAllBytes(file);
-    using (var small = Open(File.ReadAllBytes(warm)))
+    Func<MemoryModel, Func<int>> work = what switch // the inner function counts, outside the timer
     {
-        if (what == "extract") Extract(small);
-        if (what == "geometry") Mesh(small);
-    }
-    var (model, ms) = Timed(() => Open(bytes));
-    var items = (int)model.Instances.Count;
-    if (what == "extract") (items, ms) = Timed(() => Extract(model));
-    if (what == "geometry")
-    {
-        ((var context, var filled), ms) = Timed(() => Mesh(model));
-        items = Instances(context).Where(i => filled.Contains(i.ShapeGeometryLabel)).Select(i => i.IfcProductLabel).Distinct().Count();
-    }
-    return new { ok = true, ms, items };
+        "open" => model => () => (int)model.Instances.Count,
+        "extract" => model => { var rows = Extract(model); return () => rows; },
+        "geometry" => model =>
+        {
+            var (context, filled) = Mesh(model);
+            return () => Instances(context).Where(i => filled.Contains(i.ShapeGeometryLabel) && model.Instances[i.IfcProductLabel] is not IIfcSpace)
+                .Select(i => i.IfcProductLabel).Distinct().Count();
+        },
+        _ => throw new ArgumentException($"unknown --what {what}"),
+    };
+    using (var small = Open(File.ReadAllBytes(warm))) work(small);
+    var content = File.ReadAllBytes(file);
+    var (count, ms) = Timed(() => work(Open(content)));
+    return new { ok = true, ms, items = count() };
 }
 
 static int Extract(IModel model) => model.Instances.OfType<IIfcProduct>()
@@ -194,34 +198,4 @@ static object Save(string file, string path)
     using var output = File.Create(path);
     model.SaveAsStep21(output);
     return new { ok = true };
-}
-
-/// <summary>Triangles, signed volume and bounds of one product. Vertices are world metres, Z up.</summary>
-class Product(string typeName)
-{
-    public string type { get; } = typeName;
-    public int triangles { get; private set; }
-    public double volume { get; private set; }
-    public double[] min { get; } = [double.PositiveInfinity, double.PositiveInfinity, double.PositiveInfinity];
-    public double[] max { get; } = [double.NegativeInfinity, double.NegativeInfinity, double.NegativeInfinity];
-
-    public void Add(double[][] vertices, int[] indices)
-    {
-        if (indices.Length == 0) return;
-        var used = indices.Distinct().Select(i => vertices[i]).ToArray();
-        var centre = new double[3];
-        for (var axis = 0; axis < 3; axis++)
-        {
-            centre[axis] = used.Average(v => v[axis]);
-            min[axis] = Math.Min(min[axis], used.Min(v => v[axis]));
-            max[axis] = Math.Max(max[axis], used.Max(v => v[axis]));
-        }
-        // Relative to the centre: avoids cancellation far from the origin.
-        double At(int corner, int axis) => vertices[indices[corner]][axis] - centre[axis];
-        for (var i = 0; i < indices.Length; i += 3)
-            volume += (At(i, 0) * (At(i + 1, 1) * At(i + 2, 2) - At(i + 1, 2) * At(i + 2, 1))
-                + At(i, 1) * (At(i + 1, 2) * At(i + 2, 0) - At(i + 1, 0) * At(i + 2, 2))
-                + At(i, 2) * (At(i + 1, 0) * At(i + 2, 1) - At(i + 1, 1) * At(i + 2, 0))) / 6;
-        triangles += indices.Length / 3;
-    }
 }

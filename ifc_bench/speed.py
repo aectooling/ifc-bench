@@ -40,6 +40,7 @@ import ctypes
 import hashlib
 import os
 import random
+import re
 import statistics
 import subprocess
 import sys
@@ -55,8 +56,10 @@ from .engines import ENGINES, Engine
 WHAT = ("open", "extract", "geometry")
 CORPUS = "web-ifc-models"
 MODELS = ("AC20-FZK-Haus", "dental_clinic", "schependomlaan", "ISSUE_098")  # 2.6, 13, 49 and 73 MB; the last is far from the origin
-WARM = "IFC 4.0.2.1 (IFC 4 ADD2 TC1)/Simple-Scene/Building-Architecture.ifc"  # 90 products, read by every engine
-THREADED = ("ifcopenshell",)  # adapters whose geometry obeys IFC_BENCH_THREADS
+# The same small building in each schema. Some engines load code per schema, so the warm-up must match the model.
+WARM = {"IFC2X3": "IFC 2.3.0.1", "IFC4X3": "IFC 4.3.2.0", "IFC4": "IFC 4.0.2.1"}
+WARM_FILE = "/Simple-Scene/Building-Architecture.ifc"
+THREADED = ("ifcopenshell", "xbim")  # adapters whose geometry obeys IFC_BENCH_THREADS
 SEED = 20261219
 BUSY_PERCENT = 20
 MULTITHREADED = 1.5  # cores_busy from which the table says so
@@ -83,10 +86,11 @@ def add_arguments(parser):
     parser.add_argument("--file", type=Path, action="append", default=[], help="also time this IFC file; may be repeated")
     parser.add_argument("--repeat", type=int, default=5, help="timed samples per engine; default: %(default)s")
     parser.add_argument("--timeout", type=float, default=600, help="seconds per process; default: %(default)s")
-    parser.add_argument("--ifcopenshell-threads", type=int, metavar="N", help="add a second IfcOpenShell geometry row using N threads")
+    parser.add_argument("--threads", default=f"1,{min(8, os.cpu_count() or 1)}",  # xBIM 6.3 crashes now and then with 32
+                        help=f"one geometry row per number, for {' and '.join(THREADED)}; default: %(default)s")
 
 
-def plan(engines: str | None, what: str | None, extra_threads: int | None = None, threads: int = 1) -> list[Job]:
+def plan(engines: str | None, what: str | None, threads: tuple[int, ...] = (1,)) -> list[Job]:
     """One job per row of the table, grouped by operation."""
     operations = what.split(",") if what else list(WHAT)
     if unknown := set(operations) - set(WHAT):
@@ -100,8 +104,7 @@ def plan(engines: str | None, what: str | None, extra_threads: int | None = None
             if f"time:{operation}" not in ENGINES[name].operations:
                 continue
             if operation == "geometry" and name in THREADED:
-                counts = [threads] + ([extra_threads] if extra_threads and extra_threads != threads else [])
-                jobs += [Job(ENGINES[name], operation, count) for count in counts]
+                jobs += [Job(ENGINES[name], operation, count) for count in threads]
             else:
                 jobs.append(Job(ENGINES[name], operation))
     if not jobs:
@@ -271,7 +274,8 @@ def table(model: dict) -> str:
     return "\n".join(text + [f"  {note}" for note in notes])
 
 
-def measure(model: corpus.Model, jobs: list[Job], build: source.Build, warm: Path, args, baselines: dict[str, dict]) -> dict:
+def measure(model: corpus.Model, jobs: list[Job], build: source.Build, args, baselines: dict[tuple, dict]) -> dict:
+    warm = warm_up(model.path)
     with open(model.path, "rb") as stream:  # also puts the file in the disk cache before anyone is timed
         digest = hashlib.file_digest(stream, "sha256").hexdigest()
     samples: dict[Job, list[dict]] = {job: [] for job in jobs}
@@ -289,13 +293,21 @@ def measure(model: corpus.Model, jobs: list[Job], build: source.Build, warm: Pat
         memory = None
         if judge(samples[job]) is None:
             set_threads(job)
-            name = job.engine.name
-            if name not in baselines:
-                baselines[name] = watch(job.engine, build, warm, "open", warm, args.timeout)
-            memory = memory_of(watch(job.engine, build, model.path, job.what, warm, args.timeout), baselines[name])
+            key = (job.engine.name, warm)
+            if key not in baselines:
+                baselines[key] = watch(job.engine, build, warm, "open", warm, args.timeout)
+            memory = memory_of(watch(job.engine, build, model.path, job.what, warm, args.timeout), baselines[key])
         rows.append(row(job, samples[job], memory))
     return {"name": model.name, "corpus": model.corpus or None, "bytes": model.size, "sha256": digest,
             "same_items": same_items(rows), "rows": rows}
+
+
+def warm_up(path: Path) -> Path:
+    with open(path, "rb") as stream:
+        declared = re.search(rb"FILE_SCHEMA\s*\(\s*\(\s*'(\w+)", stream.read(65536), re.IGNORECASE)
+    schema = declared[1].decode().upper() if declared else "IFC4"
+    folder = next((WARM[name] for name in WARM if schema.startswith(name)), WARM["IFC4"])
+    return next(m.path for m in corpus.models("buildingsmart-samples", match=WARM_FILE) if m.name.startswith(folder))
 
 
 def set_threads(job: Job) -> None:
@@ -316,23 +328,23 @@ def chosen_models(names: str, files: list[Path]) -> list[corpus.Model]:
 
 
 def main(args, path):
-    if args.repeat < 1 or (args.ifcopenshell_threads is not None and args.ifcopenshell_threads < 1):
-        raise SystemExit("--repeat and --ifcopenshell-threads must be at least 1")
-    jobs = plan(args.engines, args.what, args.ifcopenshell_threads, int(os.environ.get("IFC_BENCH_THREADS", "1")))
+    threads = tuple(dict.fromkeys(int(n) for n in args.threads.split(",")))
+    if args.repeat < 1 or min(threads) < 1:
+        raise SystemExit("--repeat and --threads must be at least 1")
+    jobs = plan(args.engines, args.what, threads)
     models = chosen_models(args.models, args.file)
     build = source.build(path, tuple({job.engine.binding for job in jobs if job.engine.binding}))
-    warm = corpus.models("buildingsmart-samples", match=WARM)[0].path
 
     percent = psutil.cpu_percent(interval=1)
     load = {"cpu_percent": percent, "busy": percent > BUSY_PERCENT}
     if load["busy"]:
         print(f"warning: the machine is busy ({percent:.0f}% CPU), so these times are not reliable", file=sys.stderr)
 
-    baselines: dict[str, dict] = {}
+    baselines: dict[tuple, dict] = {}
     results = []
     for model in models:
-        results.append(measure(model, jobs, build, warm, args, baselines))
+        results.append(measure(model, jobs, build, args, baselines))
         print("\n" + table(results[-1]) + "\n", flush=True)
-    settings = {"repeat": args.repeat, "seed": SEED, "timeout_s": args.timeout, "warm": warm.name}
+    settings = {"repeat": args.repeat, "seed": SEED, "timeout_s": args.timeout, "warm": WARM_FILE.rsplit("/", 1)[1]}
     run.write_result("speed", build, {"settings": settings, "load": load, "models": results})
     return 0

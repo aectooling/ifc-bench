@@ -36,23 +36,25 @@ export async function timed(work) {
 /** Accumulates triangles, signed volume and bounds per product. Vertices are flat xyz, world metres, Z up. */
 export class Meshes {
   products = {}
+  centres = {} // one per product: a closed shape may arrive as several open meshes
 
   add(product, typeName, vertices, triangles) {
     const entry = (this.products[product] ??= {
       type: typeName.toUpperCase(), triangles: 0, volume: 0, min: [Infinity, Infinity, Infinity], max: [-Infinity, -Infinity, -Infinity],
     })
     if (!triangles.length) return
-    const centre = [0, 0, 0]
+    const middle = [0, 0, 0]
     const used = new Set(triangles)
     for (const index of used) {
       for (let axis = 0; axis < 3; axis++) {
         const value = vertices[index * 3 + axis]
-        centre[axis] += value / used.size
+        middle[axis] += value / used.size
         entry.min[axis] = Math.min(entry.min[axis], value)
         entry.max[axis] = Math.max(entry.max[axis], value)
       }
     }
-    // Relative to the centre: avoids cancellation far from the origin.
+    // Relative to a centre: avoids cancellation far from the origin.
+    const centre = (this.centres[product] ??= middle)
     const at = (corner, axis) => vertices[triangles[corner] * 3 + axis] - centre[axis]
     let sixfold = 0
     for (let i = 0; i < triangles.length; i += 3) {

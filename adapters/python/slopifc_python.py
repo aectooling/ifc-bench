@@ -25,18 +25,10 @@ def encode(value):
     if isinstance(value, slopifc.Entity):
         return ["#", value.id]
     if isinstance(value, slopifc.BinaryValue):
-        return ["x", step_binary(value)]
+        return ["x", common.step_binary(value.data, value.bit_length)]
     if isinstance(value, (list, tuple)):
         return ["l", [encode(v) for v in value]]
     raise TypeError(f"no encoding for {type(value).__name__}")
-
-
-def step_binary(value):
-    """STEP text: the unused bit count, then hex digits padded on the left."""
-    unused = -value.bit_length % 4
-    digits = (value.bit_length + unused) // 4
-    number = int.from_bytes(value.data, "big") >> (len(value.data) * 8 - value.bit_length) if value.bit_length else 0
-    return f"{unused}{number:0{digits}X}" if digits else "0"
 
 
 def attributes(entity):
@@ -81,17 +73,14 @@ def geometry(args):
 def time(args):
     import numpy  # noqa: F401  (imported by the binding on first use; keep it out of the timer)
     work = {
-        "open": lambda model: None,
+        "open": lambda model: model,
         "extract": lambda model: [(e.type, e.GlobalId, e.Name) for e in model.by_type("IfcProduct")],
         "geometry": lambda model: model.prepare_geometry(slopifc.GeometryOptions(coordinate_to_origin=True)),
     }[args.what]
     work(slopifc.open_bytes(Path(args.warm).read_bytes()))
     raw = Path(args.file).read_bytes()
-    model, ms = common.timed(lambda: slopifc.open_bytes(raw))
-    if args.what == "open":
-        return {"ms": ms, "items": len(model)}
-    found, ms = common.timed(lambda: work(model))
-    return {"ms": ms, "items": len(found) if args.what == "extract" else len(set(found.instances.entity_indices.tolist()))}
+    found, ms = common.timed(lambda: work(slopifc.open_bytes(raw)))
+    return {"ms": ms, "items": len(set(found.instances.entity_indices.tolist())) if args.what == "geometry" else len(found)}
 
 
 def save(args):
@@ -104,7 +93,7 @@ def ids(args):
     from slopifc.ids import compile_ids
     try:
         program = compile_ids(Path(args.ids).read_text(encoding="utf-8-sig"))
-    except Exception as error:
+    except (ValueError, SyntaxError) as error:  # SyntaxError: XML that does not parse
         error.extra = {"invalid": True}
         raise
     with slopifc.open_for_edit(args.file) as model:

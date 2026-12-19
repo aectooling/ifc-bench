@@ -104,13 +104,13 @@ async function geometry({ file }) {
       world[o + 1] = -(m[2] * x + m[6] * y + m[10] * z + m[14])
       world[o + 2] = m[1] * x + m[5] * y + m[9] * z + m[13]
     }
-    meshes.add(product, typeName(api.GetLineType(model, product)), world, indices)
+    const mirrored = m[0] * (m[5] * m[10] - m[6] * m[9]) - m[4] * (m[1] * m[10] - m[2] * m[9]) + m[8] * (m[1] * m[6] - m[2] * m[5]) < 0
+    meshes.add(product, typeName(api.GetLineType(model, product)), world, mirrored ? indices.toReversed() : indices)
   }
   return { ms, products: meshes.result(), flagged: null, flagged_truncated: false }
 }
 
 const work = {
-  open: (model) => api.GetAllLines(model).size(),
   extract: (model) => products(model).length,
   geometry: (model) => {
     const found = new Set()
@@ -121,13 +121,14 @@ const work = {
 
 async function time({ file, what, warm }) {
   await init()
+  const from = (content) => {
+    const model = open(content)
+    return what === 'open' ? model : work[what](model)
+  }
+  from(bytes(warm))
   const content = bytes(file)
-  const warmModel = open(bytes(warm))
-  work[what](warmModel)
-  api.CloseModel(warmModel)
-  const [model, openMs] = await timed(() => open(content))
-  const [items, ms] = await timed(() => work[what](model))
-  return { ms: what === 'open' ? openMs : ms, items }
+  const [found, ms] = await timed(() => from(content))
+  return { ms, items: what === 'open' ? api.GetAllLines(found).size() : found }
 }
 
 async function save({ file, out }) {

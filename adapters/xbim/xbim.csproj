@@ -9,6 +9,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../Product.cs" />
     <PackageReference Include="Xbim.Essentials" Version="6.1.605" />
     <!-- The only packages that run on .NET 8; the stable 5.1 line is .NET Framework only. -->
     <PackageReference Include="Xbim.Geometry" Version="6.3.891-netcore" />

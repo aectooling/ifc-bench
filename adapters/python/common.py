@@ -36,11 +36,19 @@ def timed(work):
     return value, (time.perf_counter() - started) * 1e3
 
 
+def step_binary(data, bits):
+    """STEP text: the unused bit count, then hex digits padded on the left."""
+    unused = -bits % 4
+    digits = (bits + unused) // 4
+    return f"{unused}{int.from_bytes(data, 'big') >> (len(data) * 8 - bits):0{digits}X}" if digits else "0"
+
+
 class Meshes:
     """Accumulates triangles, signed volume and bounds per product. Vertices are world metres, Z up."""
 
     def __init__(self):
         self.products = {}
+        self.centres = {}  # one per product: a closed shape may arrive as several open meshes
 
     def add(self, product, type_name, vertices, triangles):
         import numpy as np
@@ -51,7 +59,7 @@ class Meshes:
         v = np.asarray(vertices, dtype=np.float64)
         t = np.asarray(triangles, dtype=np.int64)
         used = v[np.unique(t)]
-        centred = v - used.mean(axis=0)  # avoids cancellation far from the origin
+        centred = v - self.centres.setdefault(str(product), used.mean(axis=0))  # avoids cancellation far from the origin
         a, b, c = centred[t[:, 0]], centred[t[:, 1]], centred[t[:, 2]]
         entry["volume"] += float(np.einsum("ij,ij->i", a, np.cross(b, c)).sum() / 6)
         entry["triangles"] += len(t)

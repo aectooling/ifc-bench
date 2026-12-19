@@ -107,16 +107,9 @@ def encode(model, entity, *path):
     if v.kind == 6:
         return ["#", v.ref_id]
     if v.kind == 9:
-        return ["x", step_binary(ctypes.string_at(v.binary.ptr, v.binary.len), v.bit_length)]
+        return ["x", common.step_binary(ctypes.string_at(v.binary.ptr, v.binary.len), v.bit_length)]
     children = [encode(model, entity, *path, index) for index in range(v.child_count)]
     return ["l", children] if v.kind == 7 else ["t", v.text.text().upper(), children]
-
-
-def step_binary(data, bits):
-    """STEP text: the unused bit count, then hex digits padded on the left."""
-    unused = -bits % 4
-    digits = (bits + unused) // 4
-    return f"{unused}{int.from_bytes(data, 'big') >> (len(data) * 8 - bits):0{digits}X}" if digits else "0"
 
 
 def products(model):
@@ -202,17 +195,14 @@ def prepare(model):
 
 
 def time(args):
-    work = {"open": lambda model: None, "extract": products, "geometry": prepare}[args.what]
+    work = {"open": lambda model: model, "extract": products, "geometry": prepare}[args.what]
     work(open_bytes(Path(args.warm).read_bytes()))
     raw = Path(args.file).read_bytes()
-    model, ms = common.timed(lambda: open_bytes(raw))
-    if args.what == "open":
-        return {"ms": ms, "items": entity_count(model)}
-    found, ms = common.timed(lambda: work(model))
-    if args.what == "extract":
-        return {"ms": ms, "items": len(found)}
-    scene = Render.from_address(lib.slopifc_geometry_descriptor(found))
-    return {"ms": ms, "items": len(np.unique(scene.instance_entity_indices.array("u4")))}
+    found, ms = common.timed(lambda: work(open_bytes(raw)))
+    if args.what == "geometry":
+        scene = Render.from_address(lib.slopifc_geometry_descriptor(found))
+        return {"ms": ms, "items": len(np.unique(scene.instance_entity_indices.array("u4")))}
+    return {"ms": ms, "items": entity_count(found) if args.what == "open" else len(found)}
 
 
 def save(args):

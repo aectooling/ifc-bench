@@ -64,27 +64,30 @@ World coordinates, **metres, Z up**, openings subtracted, default tessellation.
  "flagged": [31], "flagged_truncated": false}
 ```
 
-`volume` is the signed volume about the product's own centre, summed over its
-meshes. `min` and `max` cover vertices used by triangles. `flagged` lists products
-the library itself reported as partial, failed or skipped (`null` if it has no
-such report). `--origin` asks for coordinates rebased near the origin and then
+`volume` is the signed volume about one point near the product, summed over all its
+meshes; a closed product may arrive as several open meshes. A reflected placement
+must not turn a volume negative. `min` and `max` cover vertices used by triangles. `flagged` lists products
+the library itself reported as partial, failed or skipped (`null` if it has
+no complete list). `--origin` asks for coordinates rebased near the origin and then
 restored to world; only adapters with the `origin` capability receive it.
 
 ### `time <file> --what open|extract|geometry --warm <small file>`
 
 First run the named operation once on the warm-up file, untimed, so that loading and
 compiling the library's own code stays out of the result. Then read the file into
-memory and time **only** the named operation with a monotonic clock.
+memory and time, with a monotonic clock, everything from those bytes to the result.
+Libraries do different parts of the work while opening, so `extract` and `geometry`
+**include opening**; only then do all engines time the same thing.
 
 ```json
 {"ok": true, "ms": 12.5, "items": 34268}
 ```
 
-| `--what` | Timed work | `items` |
+| `--what` | From the file to | `items` |
 |---|---|---|
 | `open` | bytes to a usable model (the path, if the library only takes paths) | entity count |
 | `extract` | type, GlobalId and Name of every `IfcProduct`, as host-language strings | products |
-| `geometry` | triangles for every product, readable by the host language | products with triangles |
+| `geometry` | triangles for every product, readable by the host language | products with triangles, except openings and spaces |
 
 Use the fastest approach the library documents for that job. If it can move a model
 that lies far from the origin, let it: that is how a viewer would call it. Peak

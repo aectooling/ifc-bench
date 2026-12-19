@@ -38,9 +38,8 @@ def test_plan_skips_unsupported_operations():
 
 
 def test_plan_adds_a_labelled_row_for_more_threads():
-    jobs = speed.plan("ifcopenshell", None, extra_threads=8)
+    jobs = speed.plan("ifcopenshell", None, threads=(1, 8))
     assert [j.label for j in jobs] == ["ifcopenshell", "ifcopenshell", "ifcopenshell [1 thread]", "ifcopenshell [8 threads]"]
-    assert len(speed.plan("ifcopenshell", "geometry", extra_threads=8, threads=8)) == 1
 
 
 @pytest.mark.parametrize("engines, what", [("nope", None), (None, "nope"), ("b", "geometry")])

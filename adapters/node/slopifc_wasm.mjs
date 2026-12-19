@@ -112,16 +112,15 @@ function place(m, chunk, stride, start, count) {
 
 async function time(args) {
   const work = {
-    open: () => null,
+    open: (model) => model,
     extract: products,
     geometry: (model) => model.prepare({ metadata: false }),
   }[args.what]
   await work(await runtime.open(new Uint8Array(readFileSync(args.warm))))
   const raw = new Uint8Array(readFileSync(args.file))
-  const [model, openMs] = await timed(() => runtime.open(raw))
-  if (args.what === 'open') return { ms: openMs, items: model.getEntityCount() }
-  const [found, ms] = await timed(() => work(model))
-  return { ms, items: args.what === 'extract' ? found.length : new Set(found.renderData.instances.entityIndices).size }
+  const [found, ms] = await timed(async () => work(await runtime.open(raw)))
+  const items = { open: () => found.getEntityCount(), extract: () => found.length, geometry: () => new Set(found.renderData.instances.entityIndices).size }
+  return { ms, items: items[args.what]() }
 }
 
 async function save(args) {

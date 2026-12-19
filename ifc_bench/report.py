@@ -169,14 +169,14 @@ def roundtrip(result: dict) -> str:
 
 
 def speed(result: dict) -> str:
-    parts = [f"<p>Median of {count(result['settings']['repeat'], 'run')} per row, each in a new process. Engines are listed in a fixed order, not by speed. Peak memory includes the runtime of the language.</p>\n"]
+    parts = [f"<p>Median of {count(result['settings']['repeat'], 'run')} per row, each in a new process and starting from the file. Engines are listed in a fixed order, not by speed. Peak memory includes the runtime of the language.</p>\n"]
     if result["load"]["busy"]:
         parts.append(f'<p class="warn">The machine was busy ({result["load"]["cpu_percent"]:.0f}% CPU) when this ran. These times are not reliable.</p>\n')
     for model in result["models"]:
         parts.append(f"<h3>{escape(example(model['name']))}, {model['bytes'] / 1e6:.1f} MB</h3>\n")
         rows = []
         for row in model["rows"]:
-            label = row["engine"] + (f", {row['threads']} threads" if (row["threads"] or 1) > 1 else "")
+            label = row["engine"] + (f", {count(row['threads'], 'thread')}" if row["threads"] else "")
             if row["comparable"]:
                 peak = (row["memory"] or {}).get("peak_bytes")
                 rows.append([row["what"], label, f"{row['ms']['median']:,.1f}", f"{row['ms']['min']:,.1f} to {row['ms']['max']:,.1f}",

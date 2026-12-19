@@ -144,13 +144,13 @@ verdict = "other engine"
 reason = "An IfcRightCircularCylinder or IfcRightCircularCone used directly as the body. slopifc and web-ifc draw it, with the volume that follows from its radius and height (50.3 and 16.8 m3); the other engines draw nothing."
 
 [[difference]]
-id = "ifcopenshell-ignores-millimetres"
+id = "ifcopenshell-project-library-units"
 command = "geometry"
 engines = ["ifcopenshell"]
 kind = "differs"
 file = "*/wall-with-opening-and-window.ifc"
 verdict = "other engine"
-reason = "The file's length unit is the millimetre. IfcOpenShell returns a wall 3000 m long, all others 3 m."
+reason = "The file has an IfcProjectLibrary beside its IfcProject. IfcOpenShell logs 'Not a single project or context in file' and 'Unable to detect unit information', then reads the millimetres as metres."
 
 [[difference]]
 id = "cli-single-precision"

@@ -11,6 +11,7 @@ import { Meshes, run, timed } from './common.mjs'
 for (const level of ['log', 'info', 'debug', 'warn']) console[level] = () => {} // don't time its diagnostics
 
 const geometryEngine = new GeometryProcessor()
+const LEFT_OUT = new Set(['IFCOPENINGELEMENT', 'IFCSPACE']) // tessellated with the rest, but not counted as items
 
 const bytes = (path) => new Uint8Array(readFileSync(path))
 
@@ -52,23 +53,22 @@ async function geometry({ file }) {
     result.add(expressId, ifcType, world, indices)
   }
   // Its diagnostics count failures and name only the worst products, so they can't fill `flagged`.
+  // Its types call the triangle winding unreliable, so some volumes are too small.
   return { ms, products: result.result(), flagged: null, flagged_truncated: false }
 }
 
+// Geometry works from the bytes, not from the parsed model.
 async function time({ file, what, warm }) {
   await geometryEngine.init()
-  const [content, small] = [bytes(file), bytes(warm)]
-  const warmStore = await open(small)
-  if (what === 'geometry') { // works from the bytes, not from the parsed model
-    await tessellate(small)
-    const [{ meshes }, ms] = await timed(() => tessellate(content))
-    return { ms, items: new Set(meshes.filter((mesh) => mesh.indices.length).map((mesh) => mesh.expressId)).size }
+  const work = { open, extract: async (content) => products(await open(content)), geometry: tessellate }[what]
+  await work(bytes(warm))
+  const content = bytes(file)
+  const [found, ms] = await timed(() => work(content))
+  if (what === 'geometry') {
+    const drawn = found.meshes.filter((mesh) => mesh.indices.length && !LEFT_OUT.has(mesh.ifcType.toUpperCase()))
+    return { ms, items: new Set(drawn.map((mesh) => mesh.expressId)).size }
   }
-  if (what === 'extract') products(warmStore)
-  const [store, ms] = await timed(() => open(content))
-  if (what === 'open') return { ms, items: store.entityCount }
-  const [rows, extractMs] = await timed(() => products(store))
-  return { ms: extractMs, items: rows.length }
+  return { ms, items: what === 'open' ? found.entityCount : found.length }
 }
 
 async function save({ file, out }) {

@@ -101,7 +101,7 @@ object Geometry()
     });
     var g = prepared.CopySnapshot();
     var ms = watch.Elapsed.TotalMilliseconds;
-    var meshes = new Meshes();
+    var meshes = new Dictionary<string, Product>();
     for (var i = 0; i < g.InstanceGeometryIndices.Length; i++)
     {
         var id = g.EntityExpressIds[g.InstanceEntityIndices[i]];
@@ -113,10 +113,10 @@ object Geometry()
             .AsSpan((int)g.GeometryIndexOffsets[index], (int)g.GeometryIndexCounts[index]).ToArray();
         for (var t = 0; t < triangles.Length; t++) triangles[t] -= start;
         if ((g.InstanceFlags[i] & 1) != 0) Array.Reverse(triangles); // a reflected placement turns the winding inside out
-        meshes.Add(id, model.Find(id)!.Value.TypeName, vertices, triangles);
+        Product.Of(meshes, id, model.Find(id)!.Value.TypeName).Add(vertices, triangles);
     }
     var flagged = g.Report!.Records.Select(r => ulong.Parse(r.ProductId, CultureInfo.InvariantCulture)).Distinct().Order();
-    return new { ok = true, ms, products = meshes.Result(), flagged, flagged_truncated = g.Report.Truncated };
+    return new { ok = true, ms, products = Product.Result(meshes), flagged, flagged_truncated = g.Report.Truncated };
 }
 
 // Column-major 4x4 product.
@@ -144,28 +144,25 @@ static double[] Place(double[] m, float[] chunk, int stride, int start, int coun
 object Time()
 {
     var what = options["--what"];
-    Func<IfcModel, int> work = what switch
+    Func<byte[], ulong> work = what switch
     {
-        "open" => model => 0,
-        "extract" => model => Products(model).Count,
-        "geometry" => model =>
+        "open" => bytes => { using var model = IfcModel.Open(bytes); return model.Count; },
+        "extract" => bytes => { using var model = IfcModel.Open(bytes); return (ulong)Products(model).Count; },
+        "geometry" => bytes =>
         {
+            using var model = IfcModel.Open(bytes);
             using var prepared = model.PrepareGeometry();
             scene = prepared.CopySnapshot(); // the binding's only way to reach the triangles
             return 0;
         },
         _ => throw new ArgumentException($"unknown --what {what}"),
     };
-    using (var small = IfcModel.Open(File.ReadAllBytes(options["--warm"]))) work(small);
-    var bytes = File.ReadAllBytes(file);
+    work(File.ReadAllBytes(options["--warm"]));
+    var content = File.ReadAllBytes(file);
     var watch = Stopwatch.StartNew();
-    using var model = IfcModel.Open(bytes);
+    var items = work(content);
     var ms = watch.Elapsed.TotalMilliseconds;
-    if (what == "open") return new { ok = true, ms, items = model.Count };
-    watch.Restart();
-    var items = work(model);
-    ms = watch.Elapsed.TotalMilliseconds;
-    return new { ok = true, ms, items = what == "extract" ? items : scene!.InstanceEntityIndices.Distinct().Count() };
+    return new { ok = true, ms, items = what == "geometry" ? (ulong)scene!.InstanceEntityIndices.Distinct().Count() : items };
 }
 
 object Save()
@@ -185,37 +182,3 @@ object Ids()
 }
 
 class InvalidIdsException(string message) : Exception(message);
-
-/// <summary>Triangles, signed volume and bounds per product; mirrors adapters/python/common.py.</summary>
-class Meshes
-{
-    record Entry(string Type) { public int Triangles; public double Volume; public double[] Min = [double.MaxValue, double.MaxValue, double.MaxValue], Max = [double.MinValue, double.MinValue, double.MinValue]; }
-    readonly Dictionary<ulong, Entry> products = [];
-
-    public void Add(ulong product, string type, double[] vertices, uint[] triangles)
-    {
-        if (!products.TryGetValue(product, out var entry)) products[product] = entry = new(type.ToUpperInvariant());
-        if (triangles.Length == 0) return;
-        var used = triangles.Distinct().ToArray();
-        var centre = new double[3];
-        foreach (var index in used)
-            for (var axis = 0; axis < 3; axis++)
-            {
-                var value = vertices[index * 3 + axis];
-                centre[axis] += value / used.Length;
-                entry.Min[axis] = Math.Min(entry.Min[axis], value);
-                entry.Max[axis] = Math.Max(entry.Max[axis], value);
-            }
-        double At(int corner, int axis) => vertices[triangles[corner] * 3 + axis] - centre[axis];
-        for (var i = 0; i < triangles.Length; i += 3)
-            entry.Volume += (At(i, 0) * (At(i + 1, 1) * At(i + 2, 2) - At(i + 1, 2) * At(i + 2, 1))
-                + At(i, 1) * (At(i + 1, 2) * At(i + 2, 0) - At(i + 1, 0) * At(i + 2, 2))
-                + At(i, 2) * (At(i + 1, 0) * At(i + 2, 1) - At(i + 1, 1) * At(i + 2, 0))) / 6;
-        entry.Triangles += triangles.Length / 3;
-    }
-
-    public Dictionary<ulong, object> Result() => products.Where(p => p.Value.Triangles > 0).ToDictionary(p => p.Key, p => (object)new
-    {
-        type = p.Value.Type, triangles = p.Value.Triangles, volume = p.Value.Volume, min = p.Value.Min, max = p.Value.Max,
-    });
-}

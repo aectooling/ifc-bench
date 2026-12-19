@@ -49,10 +49,10 @@ def data(args):
     return {**result, "rows": rows} if args.rows else result
 
 
-def shapes(model, world):
+def shapes(model, world, exclude=None):
     settings = ifcopenshell.geom.settings()
     settings.set("use-world-coords", world)
-    iterator = ifcopenshell.geom.iterator(settings, model, threads())
+    iterator = ifcopenshell.geom.iterator(settings, model, threads(), exclude=exclude)
     if iterator.initialize():
         while True:
             yield iterator.get()
@@ -69,14 +69,22 @@ def geometry(args):
     model = ifcopenshell.open(args.file)
 
     def collect():
-        return [(s.id, s.type, np.array(s.geometry.verts).reshape(-1, 3), np.array(s.geometry.faces).reshape(-1, 3))
-                for s in shapes(model, True)]
+        return [(s.id, s.type, np.array(s.geometry.verts).reshape(-1, 3), np.array(s.geometry.faces).reshape(-1, 3),
+                 np.array(s.geometry.item_ids)) for s in shapes(model, True)]
 
     found, ms = common.timed(collect)
-    meshes = common.Meshes()
-    for product, name, vertices, triangles in found:
+    meshes, volumes = common.Meshes(), {}
+    for product, name, vertices, triangles, items in found:
+        # A mirrored item keeps its source winding, so each item's volume counts as positive.
+        volume = 0.0
+        for item in np.unique(items):
+            part = common.Meshes()
+            part.add(product, name, vertices, triangles[items == item])
+            volume += abs(part.products[str(product)]["volume"])
         meshes.add(product, name, vertices, triangles)
-    return {"ms": ms, "products": meshes.result(), "flagged": None, "flagged_truncated": False}
+        volumes[str(product)] = volumes.get(str(product), 0.0) + volume
+    products = {key: {**value, "volume": volumes[key]} for key, value in meshes.result().items()}
+    return {"ms": ms, "products": products, "flagged": None, "flagged_truncated": False}
 
 
 def extract(model):
@@ -85,7 +93,7 @@ def extract(model):
 
 def triangulate(model):
     found = set()
-    for shape in shapes(model, False):
+    for shape in shapes(model, False, exclude=["IfcOpeningElement", "IfcSpace"]):  # as IfcConvert does
         shape.geometry.verts_buffer
         if shape.geometry.faces_buffer:
             found.add(shape.id)
@@ -93,13 +101,11 @@ def triangulate(model):
 
 
 def time(args):
-    work = {"open": lambda model: None, "extract": extract, "geometry": triangulate}[args.what]
-    work(ifcopenshell.open(args.warm))
-    model, ms = common.timed(lambda: ifcopenshell.open(args.file))
-    if args.what == "open":
-        return {"ms": ms, "items": sum(1 for _ in model)}
-    found, ms = common.timed(lambda: work(model))
-    return {"ms": ms, "items": len(found)}
+    work = {"open": lambda model: model, "extract": extract, "geometry": triangulate}[args.what]
+    lazy = args.what != "geometry"  # the fastest way to open; its geometry iterator crashes on lazy files with several threads
+    work(ifcopenshell.open(args.warm, lazy=lazy))
+    found, ms = common.timed(lambda: work(ifcopenshell.open(args.file, lazy=lazy)))
+    return {"ms": ms, "items": sum(1 for _ in found)}
 
 
 def save(args):
@@ -111,7 +117,7 @@ def ids(args):
     from ifctester import ids as tester
     try:
         specifications = tester.open(args.ids, validate=True)
-    except Exception as error:
+    except (tester.IdsXmlValidationError, SyntaxError) as error:  # SyntaxError: XML that does not parse
         error.extra = {"invalid": True}
         raise
     specifications.validate(ifcopenshell.open(args.file))  # its default evaluates every ifcVersion

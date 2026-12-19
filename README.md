@@ -63,6 +63,12 @@ and whether the folder had uncommitted changes.
 
 "Partly" means entities and products are compared, but not every attribute value.
 
+IfcOpenShell and xBIM let the caller choose the number of threads, so both are timed
+with one thread and with eight. xBIM runs its default V5 geometry engine, which stops at
+the first shape it can't build in a few files; its newer V6 engine opens most of those.
+ifc-lite documents its triangle winding as unreliable, so some of its volumes are too
+small.
+
 Each slopifc binding is tested separately because each is what some user actually
 calls. In the geometry comparison they still count as one opinion, not five.
 
@@ -73,16 +79,17 @@ harmless ways, for example `"T"` against `true`. Differences that a person has
 reviewed are listed with a reason in [`differences.toml`](./differences.toml). They
 are counted in every report, never hidden.
 
-**Geometry.** No engine is treated as the right answer. slopifc, IfcOpenShell and
-web-ifc each have one vote per product, so a difference shows which engine stands
-alone. Two engines agreeing is evidence, not proof.
+**Geometry.** No engine is treated as the right answer. slopifc, IfcOpenShell,
+web-ifc, ifc-lite and xBIM have one vote each per product, so a difference shows which
+engine stands alone. A majority is evidence, not proof.
 
 **IDS.** The expected verdict comes from the buildingSMART test suite itself.
 
-**Speed.** Every sample is a new process, engines take turns in a shuffled order, and
-peak memory is measured in a separate run. An engine that fails or returns nothing is
-shown as not comparable, not as fast. Run it on a quiet machine: the report says when
-the machine was busy.
+**Speed.** Every operation is timed from the file on, because engines do different
+parts of the work while opening. Every sample is a new process, engines take turns in
+a shuffled order, and peak memory is measured in a separate run. An engine that fails
+or returns nothing is shown as not comparable, not as fast. Run it on a quiet machine:
+the report says when the machine was busy.
 
 This README quotes no speed comparison on purpose. Engines do not yet cover the same
 geometry, and a time for less work is not a faster time.
