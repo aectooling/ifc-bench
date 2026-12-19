@@ -5,6 +5,7 @@ separate, so that watching a process never disturbs a timing.
 
 results/speed.json holds, next to the fields every result has (see run.write_result):
 
+    complete, failed          false when narrowed; true when a slopifc row failed
     settings: {repeat, seed, timeout_s, warm}
     load:     {cpu_percent, busy}         the machine just before the first sample
     models:   [{
@@ -20,7 +21,7 @@ results/speed.json holds, next to the fields every result has (see run.write_res
         ms: {median, min, max, count},    null unless comparable
         samples: [{round, position, ...}],  in the order they ran (position is the place in the
                                           shuffled round), each with the adapter's own result:
-                                          {ok, ms, items, wall_ms} or {ok: false, error, ...}
+                                          {ok, ms, items} or {ok: false, error, ...}
         memory: {peak_bytes, baseline_bytes, increase_bytes, cores_busy} or {error}
                                           null when the row isn't comparable
       }]
@@ -51,6 +52,7 @@ from pathlib import Path
 import psutil
 
 from . import corpus, run, source
+from .agree import is_slopifc
 from .engines import ENGINES, Engine
 
 WHAT = ("open", "extract", "geometry")
@@ -86,7 +88,7 @@ def add_arguments(parser):
     parser.add_argument("--file", type=Path, action="append", default=[], help="also time this IFC file; may be repeated")
     parser.add_argument("--repeat", type=int, default=5, help="timed samples per engine; default: %(default)s")
     parser.add_argument("--timeout", type=float, default=600, help="seconds per process; default: %(default)s")
-    parser.add_argument("--threads", default=f"1,{min(8, os.cpu_count() or 1)}",  # xBIM 6.3 crashes now and then with 32
+    parser.add_argument("--threads", default=f"1,{min(8, os.cpu_count() or 1)}",  # more make xBIM 6.3 crash more often
                         help=f"one geometry row per number, for {' and '.join(THREADED)}; default: %(default)s")
 
 
@@ -169,7 +171,7 @@ def watch(engine: Engine, build: source.Build, file: Path, what: str, warm: Path
     handles: dict[int, int] = {}
     cpu: dict[int, float] = {}
     started = time.perf_counter()
-    process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=build.env())
+    process = run.start(command, build)
     try:
         root = psutil.Process(process.pid)
     except psutil.NoSuchProcess:
@@ -191,12 +193,7 @@ def watch(engine: Engine, build: source.Build, file: Path, what: str, warm: Path
                 handles[member.pid] = open_handle(member.pid)
             cpu[member.pid] = times.user + times.system
         if time.perf_counter() - started > timeout:
-            for member in members:
-                try:
-                    member.kill()
-                except psutil.Error:
-                    pass
-            process.communicate()
+            run.kill(process)
             return {"ok": False, "error": f"timeout after {timeout:g} s", "timeout": True}
     wall = time.perf_counter() - started
     for pid, handle in handles.items():
@@ -346,5 +343,7 @@ def main(args, path):
         results.append(measure(model, jobs, build, args, baselines))
         print("\n" + table(results[-1]) + "\n", flush=True)
     settings = {"repeat": args.repeat, "seed": SEED, "timeout_s": args.timeout, "warm": WARM_FILE.rsplit("/", 1)[1]}
-    run.write_result("speed", build, {"settings": settings, "load": load, "models": results})
-    return 0
+    complete = not (args.engines or args.what or args.file) and args.models == ",".join(MODELS)
+    failed = any(is_slopifc(row["engine"]) and not row["comparable"] for model in results for row in model["rows"])
+    run.write_result("speed", build, {"complete": complete, "failed": failed, "settings": settings, "load": load, "models": results})
+    return int(failed)

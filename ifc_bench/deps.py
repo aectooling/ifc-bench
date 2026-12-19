@@ -1,15 +1,14 @@
 """Install the other engines, at the versions pinned under adapters/."""
 from __future__ import annotations
 
-import os
-
-from .engines import ADAPTERS, XBIM
+from .engines import ADAPTERS, ENGINES
 from .source import run, tool
 
 
-def install() -> None:
-    run([tool("bun"), "install", "--frozen-lockfile"], ADAPTERS / "node")
-    project = ADAPTERS / "xbim"
-    sources = (project / "xbim.csproj", project / "Program.cs")
-    if os.name == "nt" and not (XBIM.is_file() and XBIM.stat().st_mtime > max(s.stat().st_mtime for s in sources)):
-        run([tool("dotnet"), "build", "-c", "Release", "--nologo", "-v", "q"], project)
+def install(args) -> None:
+    named = [getattr(args, option, None) for option in ("engines", "reader", "reference")]
+    wanted = {name for names in named if names for name in names.split(",")} if args.engines else set(ENGINES)
+    if wanted & {"web-ifc", "ifc-lite"}:
+        run([tool("bun"), "install", "--frozen-lockfile"], ADAPTERS / "node")
+    if "xbim" in wanted & set(ENGINES):
+        run([tool("dotnet"), "build", "-c", "Release", "--nologo", "-v", "q"], ADAPTERS / "xbim")

@@ -30,8 +30,12 @@ def test_unchanged_engines_agree():
 
 def test_tolerances():
     wall = box(4, 0.2, 3)
-    assert agree_geometry.same_shape(wall, box(4, 0.2, 3, at=0.079))  # 2% of 4 m
-    assert not agree_geometry.same_shape(wall, box(4, 0.2, 3, at=0.081))
+    assert agree_geometry.same_shape(wall, box(4, 0.2, 3, at=0.019))  # 0.5% of 4 m
+    assert not agree_geometry.same_shape(wall, box(4, 0.2, 3, at=0.021))
+    sideways = wall | {"min": [0.0, 0.02, 0.0], "max": [4.0, 0.22, 3.0]}
+    assert not agree_geometry.same_shape(wall, sideways)  # 2 cm is a lot for its thickness
+    assert agree_geometry.same_shape(wall, wall | {"min": [0.0, 0.0, -0.025], "max": [4.0, 0.2, 3.025]})  # 2% taller
+    assert not agree_geometry.same_shape(wall, wall | {"volume": float("nan")})
     assert agree_geometry.same_shape(box(0.1, 0.1, 0.1), box(0.1, 0.1, 0.1, at=0.0049))  # 5 mm
     assert not agree_geometry.same_shape(box(0.1, 0.1, 0.1), box(0.1, 0.1, 0.1, at=0.0051))
     assert agree_geometry.same_shape(wall, wall | {"volume": -2.4 * 0.98})  # winding, and 2%
@@ -64,6 +68,8 @@ def test_other_verdicts():
 
 def test_types_drawn_by_convention_are_ignored():
     assert votes(a={"7": box(1, 1, 1, entity="IFCSPACE")}, b={}) == {}
+    wall, site = {"7": box(1, 1, 1)}, {"7": box(1, 1, 1, entity="IFCSITE")}
+    assert votes(a=site, b=wall, c=wall) != {}  # one engine's wrong type doesn't hide the product
 
 
 def test_slopifc_report():
@@ -86,9 +92,10 @@ def ok(products, flagged=()) -> dict:
 def nudge(p): p["1"]["max"][0] += 1e-5
 def retriangulate(p): p["1"]["triangles"] += 2
 def grow(p): p["1"]["volume"] += 1e-3
+def undefined(p): p["1"]["volume"] = float("nan")
 
 
-@pytest.mark.parametrize("fault, what", [(nudge, "bounds"), (retriangulate, "triangles"), (grow, "volume"), (drop, "missing")])
+@pytest.mark.parametrize("fault, what", [(nudge, "bounds"), (retriangulate, "triangles"), (grow, "volume"), (undefined, "volume"), (drop, "missing")])
 def test_bindings_must_be_identical(fault, what):
     changed = model()
     fault(changed)
@@ -145,21 +152,20 @@ def test_silent_miss_fails_and_comes_first(bench):
     code, body = bench({S: ok(ours), I: ok(model()), W: ok(model())})
     assert code == 1
     assert [(g["kind"], g["missed"], g["report"]) for g in body["groups"]] == [("missing", True, "silent"), ("differs", False, "silent")]
-    assert [g["entity"] for g in body["silent_misses"]] == ["IFCSLAB"]
 
 
-def test_silent_miss_fails_even_without_a_majority(bench):
-    ours = model()
-    drop(ours)
-    assert bench({S: ok(ours), I: ok(model())})[0] == 1
-    assert bench({S: ok(ours, flagged=[1]), I: ok(model())})[0] == 0
+def test_any_difference_from_the_only_other_engine_fails(bench):
+    for fault in (drop, lighter):
+        ours = model()
+        fault(ours)
+        assert bench({S: ok(ours, flagged=[1]), I: ok(model())})[0] == 1
 
 
 def test_explained_differences_pass_but_are_counted(bench):
     ours = model()
     drop(ours)
     entry = {"id": "known", "command": "geometry", "engines": ["slopifc-*"], "kind": "missing", "file": "c/m.ifc",
-             "entity": "IFCWALL", "reason": "r", "verdict": "slopifc gap"}
+             "entity": "IFCWALL", "reason": "r", "verdict": "convention"}
     code, body = bench({S: ok(ours), I: ok(model()), W: ok(model())}, [entry, entry | {"id": "old", "entity": "IFCDOOR"}])
     assert code == 0 and body["explanations"][0]["count"] == 1 and body["stale"] == ["old"]
 
@@ -182,11 +188,12 @@ def test_rejecting_a_file_fails_only_for_the_minority(bench):
     rejects = {"ok": False, "error": "bad file"}
     assert bench({S: rejects, I: ok(model()), W: ok(model())})[0] == 1
     assert bench({S: rejects, I: rejects, W: ok(model())})[0] == 0
+    assert bench({S: rejects})[0] == 1  # nothing was compared
 
 
 def test_rebased_result_is_used_when_there_is_nothing_else(bench):
     code, body = bench({S: ok({}), (*S, "--origin"): ok(model()), I: ok(model()), W: ok(model())})
-    assert code == 0 and body["origin_needed"] == ["c/m.ifc"] and body["votes"] == {"agree": 3}
+    assert code == 1 and [e["kind"] for e in body["errors"]] == ["origin"] and body["votes"] == {"agree": 3}
 
 
 def test_bindings_are_one_vote_and_are_compared(bench):

@@ -8,18 +8,18 @@ results/geometry.json, besides the fields run.write_result adds:
     engines              the voters, slopifc first
     complete             true when nothing was filtered, so `stale` can be trusted
     files                number of files
-    votes                {verdict: products}, over the files where at least two voters answered
+    votes                {result: products}, over the files where at least two voters answered
       agree              every voter has the product and the shapes match
-      differs, missing   the majority has a shape; one engine has another one, or none
-      extra              only a minority has the product
+      majority           most voters agree, about a shape or that there is none, and others don't
       no majority        three or more voters, no shape has most votes
       too few engines    two voters that differ
-    silent_misses        groups of products slopifc left out without saying so; same shape as
-                         `groups`, which starts with them too
-    groups               disagreements that belong together, worst first:
-      fails              unexplained, and slopifc is alone with its result or left the product out silently
+    groups               disagreements that belong together, worst first; one product is in
+                         several groups when several engines leave the majority:
+      fails              unexplained, and slopifc leaves the majority, differs from the only other
+                         voter, or left the product out silently
       explained          id of the entry in differences.toml, or null
-      kind               a verdict, as above
+      kind               differs, missing (another shape than the majority, or none), extra (a shape
+                         that the majority doesn't have), no majority or too few engines
       engines            the engine that stands alone; all voters for the last two verdicts
       entity             type in capitals
       missed             true when slopifc is the one, or one of those, that left the product out
@@ -35,10 +35,10 @@ results/geometry.json, besides the fields run.write_result adds:
       cause              "single precision": bounds or volume differ by no more than two steps of a
                          32-bit float; "flagged": a binding reported the product as incomplete; or null
       examples           [{file, id, entity, reference, other}]
-    origin_needed        files where slopifc returned nothing at all until it was asked to rebase
-                         the model near the origin; that second result was used for the vote
     not_compared         [{file, errors: {engine: text}}], files with fewer than two answers
-    errors               [{kind: "open", engines: [engine], file, error, explained, fails}], an engine
+    errors               kind "origin": slopifc returned nothing at all until it was asked to rebase the
+                         model near the origin; that second result was used for the vote. Otherwise
+                         [{kind: "open", engines: [engine], file, error, explained, fails}], an engine
                          rejected a file that another one read; slopifc fails unless most rejected it
     explanations, failures, stale, failed    as in agree_data.py
 """
@@ -52,9 +52,11 @@ from . import engines, run
 from .agree import Groups, Reviewed, add_arguments as common_arguments, build, cut, each_file, failed_hard, failure, is_full, is_slopifc, print_ending
 
 # Engines approximate curves with different numbers of segments, which moves the bounds
-# of a round product by up to about 2% of its size. 5 mm covers the smallest products.
+# of a round product by up to about 2% of its size along that axis, and its centre by much
+# less. 5 mm covers the smallest products.
 BOUNDS_METRES = 0.005
-BOUNDS_RELATIVE = 0.02
+SIZE_RELATIVE = 0.02
+CENTRE_RELATIVE = 0.005
 # The same approximation makes a coarse cylinder a few percent lighter than a fine one.
 VOLUME_RELATIVE = 0.03
 # Bindings read the same triangles, so only the last digits of the adapters' own sums may
@@ -82,9 +84,12 @@ def bounds_apart(a: dict, b: dict) -> float:
 
 def same_shape(a: dict, b: dict) -> bool:
     """The match rule between engines. The sign of a volume only depends on the winding."""
-    tolerance = max(BOUNDS_METRES, BOUNDS_RELATIVE * max(*size(a), *size(b)))
     va, vb = abs(a["volume"]), abs(b["volume"])
-    return bounds_apart(a, b) <= tolerance and abs(va - vb) <= VOLUME_RELATIVE * max(va, vb)
+    for axis, (x, y) in enumerate(zip(size(a), size(b))):
+        moved = abs(a["min"][axis] + a["max"][axis] - b["min"][axis] - b["max"][axis]) / 2
+        if not (abs(x - y) <= max(BOUNDS_METRES, SIZE_RELATIVE * max(x, y)) and moved <= max(BOUNDS_METRES, CENTRE_RELATIVE * max(x, y))):
+            return False
+    return abs(va - vb) <= VOLUME_RELATIVE * max(va, vb)
 
 
 def vote(products: dict[str, dict]) -> Iterator[dict]:
@@ -94,7 +99,7 @@ def vote(products: dict[str, dict]) -> Iterator[dict]:
         shapes = {e: products[e].get(i) for e in voters}
         present = [e for e in voters if shapes[e]]
         types = [shapes[e]["type"] for e in present]
-        if IGNORED.intersection(types):
+        if sum(t in IGNORED for t in types) * 2 > len(types):
             continue
         base = {"id": int(i), "entity": types[0], "shapes": shapes}
         absent = [e for e in voters if not shapes[e]]
@@ -131,7 +136,8 @@ def judge_slopifc(verdict: dict, slopifc: str, flagged: list[int] | None, trunca
 
 def fails(verdict: dict) -> bool:
     alone = len(verdict["engines"]) == 1 and is_slopifc(verdict["engines"][0])
-    return not verdict["explained"] and (alone or verdict["missed"] and verdict["report"] == "silent")
+    undecided = verdict["kind"] == "too few engines" and any(map(is_slopifc, verdict["engines"]))
+    return not verdict["explained"] and (alone or undecided or verdict["missed"] and verdict["report"] == "silent")
 
 
 def compare_bindings(reference: dict, other: dict) -> Iterator[dict]:
@@ -157,9 +163,9 @@ def compare_bindings(reference: dict, other: dict) -> Iterator[dict]:
         step = 2 * 2 ** -23 * max(abs(v) for side in ("min", "max") for v in a[side])
         if a["triangles"] != b["triangles"]:
             yield found("triangles", a["triangles"], b["triangles"])
-        if apart > BINDING_METRES:
+        if not apart <= BINDING_METRES:  # also true for NaN
             yield found("bounds", [a["min"], a["max"]], [b["min"], b["max"]], apart <= step)
-        if heavier > BINDING_METRES * surface + BINDING_METRES ** 3:
+        if not heavier <= BINDING_METRES * surface + BINDING_METRES ** 3:
             yield found("volume", a["volume"], b["volume"], heavier <= step * surface)
 
 
@@ -186,11 +192,12 @@ def main(args, path) -> int:
                 binding_groups.add(difference, difference["what"], mode, difference["cause"])
 
     def check_votes(name: str, answers: dict[str, dict]) -> Counter:
-        counts = Counter()
+        products = {kind: set() for kind in ("agree", "majority", "no majority", "too few engines")}
         slopifc = bindings[0].name if bindings else ""
         mine = answers.get(slopifc, {})
         for verdict in vote({e: r["products"] for e, r in answers.items()}):
-            counts[verdict["kind"]] += 1
+            minority = verdict["kind"] in ("differs", "missing", "extra")  # one verdict per engine
+            products["majority" if minority else verdict["kind"]].add(verdict["id"])
             if verdict["kind"] == "agree":
                 continue
             verdict |= {"file": name, **judge_slopifc(verdict, slopifc, mine.get("flagged"), mine.get("flagged_truncated", False))}
@@ -198,15 +205,15 @@ def main(args, path) -> int:
             verdict["fails"] = fails(verdict)
             verdict["shapes"] = {e: s and {k: v for k, v in s.items() if k != "type"} for e, s in verdict["shapes"].items()}
             groups.add(verdict, verdict["entity"], verdict["missed"], verdict["report"])
-        return counts
+        return Counter({kind: len(ids) for kind, ids in products.items() if ids})
 
     def rejections(name: str, answers: dict[str, dict], refused: dict[str, str]) -> list[dict]:
         """Engines that reject a file others read. slopifc is right to when most engines do."""
         found = []
-        for engine, text in refused.items() if answers else ():
+        for engine, text in refused.items():
             error = {"kind": "open", "engines": (engine,), "file": name, "error": text}
             explained = reviewed.explain(error)
-            found.append({**error, "explained": explained, "fails": is_slopifc(engine) and len(refused) <= len(answers) and not explained})
+            found.append({**error, "explained": explained, "fails": is_slopifc(engine) and len(refused) <= max(1, len(answers)) and not explained})
         return found
 
     def one_file(model) -> dict:
@@ -241,8 +248,13 @@ def main(args, path) -> int:
         refused = {e.name: cut(results[e.name]["error"], 300) for e in voters if not results[e.name]["ok"]}
         soft = {e: text for e, text in refused.items() if not failed_hard(results[e])}
         compared = len(answers) > 1
+        errors = rejections(name, answers, soft)
+        if origin_needed:
+            error = {"kind": "origin", "engines": (lead.name,), "file": name, "error": "returned nothing until asked to move the model near the origin"}
+            explained = reviewed.explain(error)
+            errors.append({**error, "explained": explained, "fails": not explained})
         return {"votes": check_votes(name, answers) if compared else Counter(), "failures": failures, "modes": modes,
-                "errors": rejections(name, answers, soft), "origin": [name] if origin_needed else [],
+                "errors": errors,
                 "not_compared": [] if compared else [{"file": name, "errors": refused}]}
 
     results = each_file(one_file, args)
@@ -255,10 +267,10 @@ def main(args, path) -> int:
     modes = {m: {"files": sum(m in r["modes"] for r in results), "products": sum(r["modes"].get(m, 0) for r in results)} for m in ("default", "origin")}
     body = {"engines": [e.name for e in voters], "complete": is_full(args), "files": len(results),
             "votes": dict(sum((r["votes"] for r in results), Counter()).most_common()),
-            "silent_misses": [g for g in rows if silent(g)], "groups": rows,
+            "groups": rows,
             "bindings": {"reference": bindings[0].name if bindings else None, "engines": [e.name for e in bindings[1:]],
                          "modes": modes, "groups": binding_groups.result()},
-            "origin_needed": gather("origin"), "not_compared": gather("not_compared"),
+            "not_compared": gather("not_compared"),
             "errors": sorted(gather("errors"), key=lambda e: not e["fails"]), "explanations": reviewed.summary(),
             "failures": sorted(gather("failures"), key=lambda f: not f["fails"]), "stale": reviewed.stale() if is_full(args) else []}
     body["failed"] = any(x["fails"] for x in [*rows, *body["bindings"]["groups"], *body["errors"], *body["failures"]])
@@ -270,7 +282,7 @@ def main(args, path) -> int:
 def print_summary(body: dict, reviewed: Reviewed) -> None:
     print(f"{body['files']:,} files, voters: {', '.join(body['engines'])}")
     print("  " + ", ".join(f"{verdict} {count:,}" for verdict, count in body["votes"].items()))
-    for group in [g for g in body["groups"] if not g["explained"] or g in body["silent_misses"]][:25]:
+    for group in [g for g in body["groups"] if not g["explained"]][:25]:
         example, state = group["examples"][0], "FAILS" if group["fails"] else "known" if group["explained"] else "other"
         who = "" if len(group["engines"]) > 1 else f" {group['engines'][0]}"
         told = f" ({'left out, ' if group['missed'] else ''}{group['report']})" if group["report"] else ""
@@ -285,8 +297,6 @@ def print_summary(body: dict, reviewed: Reviewed) -> None:
             state = f"explained by {group['explained']}" if group["explained"] else "FAILS"
             print(f"  {state} {group['count']:>6,}x {group['what']} {group['engines'][1]} ({group['mode']}): "
                   f"{cut(example['reference'], 60)} | {cut(example['other'], 60)}  {example['file']} #{example['id']}")
-    for name in body["origin_needed"]:
-        print(f"  slopifc needed --origin: {name}")
     for item in body["errors"]:
-        print(f"  {'FAILS' if item['fails'] else 'other'} {item['engines'][0]} rejects {item['file']}: {cut(item['error'], 160)}")
+        print(f"  {'FAILS' if item['fails'] else 'other'} {item['engines'][0]} on {item['file']}: {cut(item['error'], 160)}")
     print_ending(reviewed, body["failures"], body["stale"])

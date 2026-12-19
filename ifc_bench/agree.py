@@ -16,7 +16,7 @@ from pathlib import Path
 from . import corpus, engines, source
 
 DIFFERENCES = Path(__file__).resolve().parents[1] / "differences.toml"
-VERDICTS = ("convention", "slopifc gap", "other engine", "open question")
+VERDICTS = ("convention", "other engine", "open question")
 NOT_MATCHERS = {"id", "command", "engines", "reason", "verdict"}
 EXAMPLES = 5  # kept per group
 LARGE, LARGE_JOBS = 20_000_000, 3  # bytes, and how many such files to work on at once

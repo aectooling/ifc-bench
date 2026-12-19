@@ -136,9 +136,9 @@ def test_changed_attribute_fails_slopifc_only(bench):
     assert code == 0 and engines["other"]["changed"][0]["model"] == "c/model.ifc"
 
 
-def test_renumbered_is_reported_but_passes(bench):
+def test_renumbered_fails(bench):
     code, engines = bench([SLOP], read={"slop": edited(renumber)})
-    assert code == 0 and engines["slop"]["renumbered"] == ["c/model.ifc"] and engines["slop"]["preserved"] == 0
+    assert code == 1 and engines["slop"]["renumbered"] == ["c/model.ifc"] and engines["slop"]["preserved"] == 0
 
 
 @pytest.mark.parametrize("step, results", [("save", {"saved": {"slop": BAD}}), ("read", {"read": {"slop": BAD}})])
@@ -147,8 +147,8 @@ def test_error_fails(bench, step, results):
     assert code == 1 and engines["slop"]["errors"] == [{"model": "c/model.ifc", "step": step, "error": "can't parse"}]
 
 
-def test_unreadable_original_is_not_compared(bench):
+def test_a_run_that_compared_nothing_fails(bench):
     code, engines = bench([SLOP], original=BAD, saved={"slop": BAD})
-    assert code == 0 and engines["slop"]["unreadable"][0]["save_error"] == "can't parse"
+    assert code == 1 and engines["slop"]["unreadable"][0]["save_error"] == "can't parse"
     code, engines = bench([SLOP], original=BAD, saved={"slop": {**BAD, "crash": True}})
     assert code == 1 and engines["slop"]["errors"][0]["step"] == "save"

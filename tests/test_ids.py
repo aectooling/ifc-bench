@@ -56,7 +56,6 @@ def test_clean_run(bench):
     assert code == 0
     assert body["cases"] == 3 and body["expected"] == {"pass": 1, "fail": 1, "invalid": 1}
     assert body["engines"]["slop"] == {"correct": 3, "rejected": 1, "wrong": [], "errors": []}
-    assert body["disagreements"] == []
 
 
 @pytest.mark.parametrize("case, answer, got", [
@@ -69,7 +68,6 @@ def test_one_wrong_verdict_is_caught(bench, case, answer, got):
     assert code == 1
     assert body["engines"]["slop"]["correct"] == 2
     assert body["engines"]["slop"]["wrong"] == [{"case": case, "expected": wanted, "got": got}]
-    assert [d["case"] for d in body["disagreements"]] == [case]
 
 
 def test_failing_an_invalid_ids_is_right(bench):
@@ -80,7 +78,7 @@ def test_failing_an_invalid_ids_is_right(bench):
 def test_both_engines_wrong_is_not_agreement_on_the_truth(bench):
     flipped = {**RIGHT, "entity/fail-b.ids": PASS}
     code, body = bench({"slop": flipped, "other": flipped})
-    assert code == 1 and body["disagreements"] == []
+    assert code == 1
     assert len(body["engines"]["slop"]["wrong"]) == len(body["engines"]["other"]["wrong"]) == 1
 
 

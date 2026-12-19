@@ -5,8 +5,9 @@ results/data.json, besides the fields run.write_result adds:
     reference, engines   names
     complete             true when nothing was filtered, so `stale` can be trusted
     files                number of files
-    totals               {engine: {files, values, differences, unexplained}}; files that both
-                         engines opened, attribute values compared in them
+    totals               {engine: {files, alone, values, differences, unexplained}}; files that both
+                         engines opened, files that only this engine opened (so nothing in them was
+                         compared), attribute values compared
     groups               differences that belong together, worst first:
       fails              unexplained, involves slopifc, and no engine of another kind agrees with slopifc
       explained          id of the entry in differences.toml, or null
@@ -301,13 +302,19 @@ def main(args, path) -> int:
     groups = Groups(reviewed, ("explained", "kind", "engines", "entity", "attribute", "cause"))
     rows = {e.name: ("--rows",) if "rows" in e.operations else () for e in (reference, *others)}
 
+    def read(engine, file) -> dict:
+        result = run.call(engine, built, "data", file, *rows[engine.name], timeout=args.timeout)
+        if rows[engine.name] and result["ok"] and "rows" not in result:
+            return {"ok": False, "crash": True, "error": "the adapter left out the rows"}
+        return result
+
     def one_file(model) -> tuple[dict, list]:
         name = f"{model.corpus}/{model.name}"
-        base = run.call(reference, built, "data", model.path, *rows[reference.name], timeout=args.timeout)
+        base = read(reference, model.path)
         failures = [failure(reference, name, base)]
         counts, unexplained, bindings = {}, [], {}
         for engine in others:
-            result = run.call(engine, built, "data", model.path, *rows[engine.name], timeout=args.timeout)
+            result = read(engine, model.path)
             failures.append(failure(engine, name, result))
             if engine.binding and not failures[-1]:
                 bindings[engine.name] = {"ok": result["ok"], "error": result.get("error")}
@@ -321,7 +328,7 @@ def main(args, path) -> int:
                 differences = filter(None, [compare_open(base, result)])
             both = "rows" in base and "rows" in result
             count = counts[engine.name] = {
-                "files": int(base["ok"] and result["ok"]), "differences": 0, "unexplained": 0,
+                "files": int(base["ok"] and result["ok"]), "alone": int(result["ok"] and not base["ok"]), "differences": 0, "unexplained": 0,
                 "values": sum(len(row[1]) for i, row in base["rows"].items() if i in result["rows"]) if both else 0}
             for difference in differences:
                 difference |= {"file": name, "engines": (reference.name, engine.name), "fails": False}
@@ -345,7 +352,7 @@ def main(args, path) -> int:
         return counts, [f for f in failures if f]
 
     results = each_file(one_file, args)
-    totals = {e.name: {k: sum(c[e.name][k] for c, _ in results if e.name in c) for k in ("files", "values", "differences", "unexplained")} for e in others}
+    totals = {e.name: {k: sum(c[e.name][k] for c, _ in results if e.name in c) for k in ("files", "alone", "values", "differences", "unexplained")} for e in others}
     failures = sorted((f for _, found in results for f in found), key=lambda f: not f["fails"])
     stale = reviewed.stale() if is_full(args) else []
     body = {"reference": reference.name, "engines": [e.name for e in others], "complete": is_full(args), "files": len(results),
@@ -354,7 +361,7 @@ def main(args, path) -> int:
 
     print(f"{len(results):,} files, compared with {reference.name}")
     for name, t in totals.items():
-        print(f"  {name}: {t['files']:,} files, {t['values']:,} attribute values, {t['differences']:,} differences, {t['unexplained']:,} unexplained")
+        print(f"  {name}: {t['files']:,} files ({t['alone']:,} more not compared), {t['values']:,} attribute values, {t['differences']:,} differences, {t['unexplained']:,} unexplained")
     for group in [g for g in body["groups"] if not g["explained"]][:20]:
         example = group["examples"][0]
         where = " ".join(str(x) for x in (group["entity"], group["attribute"]) if x is not None)

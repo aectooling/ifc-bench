@@ -23,11 +23,11 @@ results/ids.json, besides the common fields of run.write_result:
          "rejected": 3,                  # of the correct ones: invalid cases it refused to run
          "wrong": [{"case": "ids/fail-x.ids", "expected": "fail", "got": "pass"}],
          "errors": [{"case": "...", "expected": "pass", "error": "..."}]}},
-     "disagreements": [{"case": "...", "expected": "fail", "got": {"<engine>": "pass"}}]}
+     "complete": true,                   # nothing was filtered
+     "failed": true}                     # a slopifc binding is wrong somewhere
 
-`got` is pass, fail, rejected, skipped (every specification was skipped), undecided (the
-engine reported something else, such as a pattern it can't evaluate) or, in disagreements
-only, error. Disagreements list every engine's answer.
+`got` is pass, fail, rejected, skipped (every specification was skipped) or undecided (the
+engine reported something else, such as a pattern it can't evaluate).
 """
 from __future__ import annotations
 
@@ -73,12 +73,7 @@ def score(expected: dict[str, str], results: dict[str, dict[str, dict]]) -> dict
             else:
                 entry["wrong"].append({"case": case, "expected": want, "got": got})
         table[engine] = entry
-    disagreements = []
-    for case, want in expected.items():
-        got = {engine: outcome(answers[case]) for engine, answers in results.items()}
-        if len(set(got.values())) > 1:
-            disagreements.append({"case": case, "expected": want, "got": got})
-    return {"cases": len(expected), "expected": dict(Counter(expected.values())), "engines": table, "disagreements": disagreements}
+    return {"cases": len(expected), "expected": dict(Counter(expected.values())), "engines": table}
 
 
 def main(args, path):
@@ -106,7 +101,7 @@ def main(args, path):
             print(f"  wrong  {item['case']}: {item['got']}")
         for item in entry["errors"]:
             print(f"  error  {item['case']}: {item['error'][:200]}")
-    if len(chosen) > 1:
-        print(f"the engines disagree on {len(body['disagreements'])} cases")
+    body["complete"] = not (args.engines or args.match)
+    body["failed"] = any(body["engines"][e.name]["wrong"] or body["engines"][e.name]["errors"] for e in chosen if e.binding)
     run.write_result("ids", build, body)
-    return int(any(body["engines"][e.name]["wrong"] or body["engines"][e.name]["errors"] for e in chosen if e.binding))
+    return int(body["failed"])

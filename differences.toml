@@ -4,13 +4,11 @@
 # and the docstring of ifc_bench/agree_geometry.py.
 #
 # verdict   convention      both are right and write it differently
-#           slopifc gap     slopifc should do better
 #           other engine    slopifc is right
 #           open question   the cause is known, who is right is not
 #
+# What slopifc itself gets wrong is never listed: it fails until it is fixed.
 # Keep entries narrow: match a cause, or name the files. Never add a catch-all.
-# A slopifc gap must also match report = "flagged", so that a product slopifc drops
-# without saying so is never excused.
 
 # --- data -------------------------------------------------------------------------------------
 
@@ -90,58 +88,13 @@ reason = "IfcOpenShell only has IFC2X3, IFC4 and IFC4X3_ADD2, and refuses the in
 # --- geometry ---------------------------------------------------------------------------------
 
 [[difference]]
-id = "polygonal-half-space"
-command = "geometry"
-engines = ["slopifc-*"]
-kind = "missing"
-report = "flagged"
-file = ["*/duplex.ifc", "*/AC20-FZK-Haus.ifc", "*/dental_clinic.ifc", "*/beam-halfspace.ifc"]
-ids = [4287, 4399, 4465, 24596, 60012, 67828, 433, 835, 864, 927, 1951, 1954, 2092, 456323]
-verdict = "slopifc gap"
-reason = "Clipped by an IfcPolygonalBoundedHalfSpace. slopifc reports unsupported_boolean: unsupported_operand and leaves the whole product out; the other engines agree on its shape."
-
-[[difference]]
-id = "polygonal-half-space-issue-129"
-command = "geometry"
-engines = ["slopifc-*"]
-kind = "missing"
-report = "flagged"
-file = "*/ISSUE_129_*"
-entity = ["IFCWALLSTANDARDCASE", "IFCCOLUMN", "IFCBEAM"]
-verdict = "slopifc gap"
-reason = "As polygonal-half-space: slopifc reports unsupported_boolean: unsupported_operand for all of these products."
-
-[[difference]]
-id = "opening-not-cut"
-command = "geometry"
-engines = ["slopifc-*"]
-kind = "differs"
-report = "flagged"
-file = ["*/misaligned-opening-*.ifc", "*/wall-openings-*.ifc", "*/duplex.ifc", "*/AC20-FZK-Haus.ifc", "*/dental_clinic.ifc", "*/ISSUE_129_*"]
-ids = [113, 244, 342, 16802, 17040, 18698, 21966, 27421, 31470, 32407, 1311, 2285, 2292, 2301, 2302,
-       7526, 9094, 12381, 59111, 244479, 335218, 296868, 299638]
-verdict = "slopifc gap"
-reason = "slopifc could not subtract one or more openings and kept the product without them, so it is too heavy. It reports opening_fallback: unsupported_opening or boolean_operation_failed."
-
-[[difference]]
-id = "unsupported-representation-items"
-command = "geometry"
-engines = ["slopifc-*"]
-kind = "missing"
-report = "flagged"
-file = ["*/ifc*-circle-curve.ifc", "*/ifc*-ellipse-curve.ifc", "*/ifc4-t-profile.ifc", "*/ifc4-derived-hole.ifc",
-        "*/fixed_reference_swept_ifc*.ifc", "*/surface_curve_swept_ifc*.ifc", "*/elliptical-edge-*-sense.ifc", "*/indexed-polycurve-arc-full.ifc"]
-verdict = "slopifc gap"
-reason = "Test cases for items slopifc does not support and says so (unsupported_item): IfcCircle or IfcEllipse as a whole profile curve, IfcTShapeProfileDef, IfcDerivedProfileDef with a hole, IfcFixedReferenceSweptAreaSolid, IfcSurfaceCurveSweptAreaSolid, elliptical edges, and a trimmed disk sweep along arcs."
-
-[[difference]]
 id = "bare-cylinder-and-cone"
 command = "geometry"
 engines = ["slopifc-*"]
 kind = "extra"
 file = ["*/ifc4-cylinder.ifc", "*/ifc4x3_add2-cylinder.ifc", "*/ifc4-cone.ifc", "*/ifc4x3_add2-cone.ifc"]
 verdict = "other engine"
-reason = "An IfcRightCircularCylinder or IfcRightCircularCone used directly as the body. slopifc and web-ifc draw it, with the volume that follows from its radius and height (50.3 and 16.8 m3); the other engines draw nothing."
+reason = "An IfcRightCircularCylinder or IfcRightCircularCone used directly as the body. slopifc and web-ifc draw it, with about the volume that follows from its radius and height (50.3 and 16.8 m3); the other engines draw nothing."
 
 [[difference]]
 id = "ifcopenshell-project-library-units"

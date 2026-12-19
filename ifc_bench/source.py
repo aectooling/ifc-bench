@@ -10,6 +10,7 @@ import platform
 import re
 import shutil
 import subprocess
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -36,7 +37,6 @@ def git(*args: str, cwd: Path) -> str:
 
 def resolve(spec: str | None) -> Path:
     """`None`: latest origin/main. A folder: that folder as it is now. Otherwise a commit, tag or branch."""
-    spec = spec or os.environ.get("SLOPIFC_DIR")
     if spec and Path(spec).is_dir():
         path = Path(spec).resolve()
         if not (path / "build.zig.zon").is_file():
@@ -92,9 +92,9 @@ def cli_binary(path: Path) -> Path:
 
 def find_zig(path: Path) -> Path:
     wanted = re.search(r'minimum_zig_version\s*=\s*"([^"]+)"', (path / "build.zig.zon").read_text(encoding="utf-8"))
-    zig = os.environ.get("ZIG") or shutil.which("zig")
+    zig = shutil.which(os.environ.get("ZIG") or "zig")
     if not zig:
-        raise SourceError("zig not found; install it or set ZIG to its path")
+        raise SourceError("zig not found; install it or set ZIG to its full path")
     found = subprocess.run([zig, "version"], capture_output=True, text=True, check=True).stdout.strip()
     if wanted and found != wanted.group(1):
         raise SourceError(f"slopifc needs Zig {wanted.group(1)} but {zig} is {found}; set ZIG to the right one")
@@ -117,52 +117,31 @@ class Build:
         return {**os.environ, "SLOPIFC_DIR": str(self.path), "SLOPIFC_NATIVE": str(native_library(self.path)), "PYTHONUTF8": "1"}
 
 
-def stamp_file(path: Path, binding: str) -> Path:
-    key = hashlib.sha256(str(path).encode()).hexdigest()[:12]
-    if binding == "dotnet":  # its output is in adapters/dotnet, one for all checkouts
-        key = "shared"
-    return CACHE / "builds" / key / binding
-
-
-def stamp_text(info: dict[str, object], binding: str) -> str:
-    if binding != "dotnet":
-        return str(info["tree"])
-    sources = b"".join((ROOT / "adapters/dotnet" / name).read_bytes() for name in ("bench.csproj", "Program.cs"))
-    return f"{info['tree']} {hashlib.sha256(sources).hexdigest()[:16]}"
-
-
-def build(path: Path, bindings: tuple[str, ...] = BINDINGS, force: bool = False) -> Build:
-    """Build the bindings that don't match the current tree. Always the optimized profile."""
+def build(path: Path, bindings: tuple[str, ...] = BINDINGS) -> Build:
+    """Build the bindings, always the optimized profile. The build tools themselves skip what is up to date."""
     info = identity(path)
-    stale = [b for b in bindings if force or not stamp_file(path, b).is_file() or stamp_file(path, b).read_text() != stamp_text(info, b)]
-    if stale:
+    if bindings:
         zig = find_zig(path)
-        env = {**os.environ, "ZIG": str(zig), "PATH": str(zig.parent) + os.pathsep + os.environ["PATH"]}
         z = str(zig)
-        steps = {
-            "cli": lambda: run([z, "build", "-Doptimize=fast"], path, env),
-            "python": lambda: run([z, "build", "python", "-Doptimize=fast"], path, env),
-            "native": lambda: build_native(path, env),
-            "dotnet": lambda: build_dotnet(path, env, "native" in stale),
-            "wasm": lambda: build_wasm(path, env, z),
-        }
-        for binding in BINDINGS:
-            if binding in stale:
-                steps[binding]()
-                stamp = stamp_file(path, binding)
-                stamp.parent.mkdir(parents=True, exist_ok=True)
-                stamp.write_text(stamp_text(info, binding))
+        env = {**os.environ, "ZIG": z, "PATH": str(zig.parent) + os.pathsep + os.environ["PATH"]}
+        if "cli" in bindings:
+            run([z, "build", "-Doptimize=fast"], path, env)
+        if "python" in bindings:
+            run([z, "build", "python", "-Doptimize=fast"], path, env)
+        if "native" in bindings or "dotnet" in bindings:
+            build_native(path, env)
+        if "dotnet" in bindings:
+            build_dotnet(path, env)
+        if "wasm" in bindings:
+            build_wasm(path, env, z)
     return Build(path, info)
 
 
 def build_native(path: Path, env: dict[str, str]) -> None:
-    import sys
     run([sys.executable, "scripts/build-dotnet-package", "--rid", rid(), "--native-only"], path, env)
 
 
-def build_dotnet(path: Path, env: dict[str, str], native_done: bool) -> None:
-    if not native_done:
-        build_native(path, env)
+def build_dotnet(path: Path, env: dict[str, str]) -> None:
     run([tool("dotnet"), "build", str(ROOT / "adapters/dotnet"), "-c", "Release", "--nologo", "-v", "q",
          f"-p:SlopIfcDir={path}"], ROOT, env)
 

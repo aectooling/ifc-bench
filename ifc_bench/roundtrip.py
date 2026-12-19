@@ -21,7 +21,9 @@ results/roundtrip.json, besides the common fields of run.write_result:
 
 An error's step is `save`, or `read` when the reader can't open the saved file. `unreadable`
 holds models whose original the reader can't open, so nothing can be compared; `save_error`
-says whether the engine refused the file as well. A crash while saving is always an error.
+says whether the engine refused the file as well. A crash or timeout while saving is always an
+error. `complete` is false when the run was narrowed, and `failed` true when the exit code is 1.
+The STEP header is not compared.
 """
 from __future__ import annotations
 
@@ -38,12 +40,13 @@ from . import corpus, engines, run, source
 TMP = source.CACHE / "tmp"
 READERS = ("ifcopenshell", "slopifc-python")
 SHOWN = 10
+CORPORA = "buildingsmart-samples,web-ifc-fixtures"
 
 
 def add_arguments(parser):
     parser.add_argument("--engines", help="comma-separated; default: all that can save")
     parser.add_argument("--reader", default=READERS[0], help="engine that reads the files back (default: %(default)s)")
-    parser.add_argument("--corpus", default="buildingsmart-samples,web-ifc-fixtures", help="comma-separated (default: %(default)s)")
+    parser.add_argument("--corpus", default=CORPORA, help="comma-separated (default: %(default)s)")
     parser.add_argument("--match", help="only models whose path contains this text")
     parser.add_argument("--max-mb", type=float, help="skip larger models")
     parser.add_argument("--jobs", type=int, default=min(4, os.cpu_count() or 1))
@@ -111,7 +114,7 @@ def check(build, model: corpus.Model, pairs, folder: Path, timeout: float) -> di
         with tempfile.TemporaryDirectory(dir=folder) as scratch:
             out = Path(scratch) / "saved.ifc"
             saved = run.call(writer, build, "save", model.path, "--out", run.long_path(out), timeout=timeout)
-            if not before["ok"] and not saved.get("crash"):
+            if not before["ok"] and not (saved.get("crash") or saved.get("timeout")):
                 found[writer.name] = "unreadable", {"model": name, "error": before["error"], "save_error": saved.get("error")}
                 continue
             if not saved["ok"]:
@@ -143,6 +146,11 @@ def summarize(pairs, checked: list[dict[str, tuple[str, dict]]]) -> dict:
     return {"models": len(checked), "engines": table}
 
 
+def fails(entry: dict, models: int) -> bool:
+    """For slopifc, which keeps every ID. With new IDs only types and products can be compared, so lost data could pass."""
+    return bool(entry["renumbered"] or entry["changed"] or entry["errors"] or len(entry["unreadable"]) == models)
+
+
 def main(args, path):
     wanted = engines.select(args.reader, "rows")[0]
     pairs = [(writer, reader_for(writer, wanted)) for writer in engines.select(args.engines, "save")]
@@ -163,5 +171,7 @@ def main(args, path):
             print(f"  error    {item['model']} ({item['step']}): {item['error'][:200]}")
         for item in entry["unreadable"]:
             print(f"  skipped  {item['model']}: the reader can't open it: {item['error'][:120]}")
+    body["complete"] = not (args.engines or args.match or args.max_mb) and args.corpus == CORPORA
+    body["failed"] = any(fails(body["engines"][w.name], body["models"]) for w, _ in pairs if w.binding)
     run.write_result("roundtrip", build, body)
-    return int(any(body["engines"][w.name]["changed"] or body["engines"][w.name]["errors"] for w, _ in pairs if w.binding))
+    return int(body["failed"])

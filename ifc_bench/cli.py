@@ -23,7 +23,6 @@ def main(argv: list[str] | None = None) -> int:
     sub = parser.add_subparsers(dest="command", required=True)
     build_command = sub.add_parser("build", help="build the slopifc bindings")
     build_command.add_argument("--only", help=f"comma-separated: {','.join(source.BINDINGS)}")
-    build_command.add_argument("--force", action="store_true", help="rebuild even when nothing changed")
     fetch_command = sub.add_parser("fetch", help="download the pinned models")
     fetch_command.add_argument("names", nargs="*", help="corpus names; default: all")
     sub.add_parser("report", help="write results/report.html from the latest results")
@@ -46,15 +45,17 @@ def main(argv: list[str] | None = None) -> int:
             wanted = tuple(args.only.split(",")) if args.only else source.BINDINGS
             if unknown := set(wanted) - set(source.BINDINGS):
                 parser.error(f"unknown binding: {', '.join(sorted(unknown))}")
-            build = source.build(path, wanted, args.force)
+            build = source.build(path, wanted)
             print(f"ready: {build.path} at {build.info['commit']}{' with uncommitted changes' if build.info['dirty'] else ''}")
             return 0
-        deps.install()
+        deps.install(args)
         module = import_module(f".{COMMANDS[args.command][0]}", __package__)
         return module.main(args, path)
-    except source.SourceError as error:
+    except (source.SourceError, SystemExit) as error:
+        if isinstance(error, SystemExit) and not isinstance(error.code, str):
+            raise
         print(f"error: {error}", file=sys.stderr)
-        return 2
+        return 2  # 1 is kept for a failed check
 
 
 if __name__ == "__main__":

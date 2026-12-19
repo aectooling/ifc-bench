@@ -70,8 +70,9 @@ def table(columns: list[str], rows: list[list[str]]) -> str:
 def stamp(result: dict) -> str:
     slopifc = result["slopifc"]
     dirty = " with uncommitted changes" if slopifc["dirty"] else ""
-    partial = "" if result.get("complete", True) else " Partial run: not every file and engine was included."
-    return f'<p class="meta">slopifc <code>{slopifc["commit"][:9]}</code>{dirty}, {result["created"][:16].replace("T", " ")} UTC.{partial}</p>\n'
+    check = "fails" if result["failed"] else "passes"
+    partial = "" if result["complete"] else " Partial run: not every file and engine was included."
+    return f'<p class="meta">slopifc <code>{slopifc["commit"][:9]}</code>{dirty}, {result["created"][:16].replace("T", " ")} UTC. <b>slopifc {check} this check.</b>{partial}</p>\n'
 
 
 def ordered(names) -> list[str]:
@@ -88,6 +89,11 @@ def count(amount: int, noun: str) -> str:
     return f"{amount:,} {noun}{'' if amount == 1 else 's'}"
 
 
+def rejected(result: dict) -> str:
+    rows = [[", ".join(e["engines"]), example(e["file"]), " ".join(e["error"].split())[:110]] for e in result["errors"] if not e["explained"]]
+    return "<h3>Files an engine could not read or place</h3>\n" + table(["@engine", "~file", "reason"], rows) if rows else ""
+
+
 def failures(result: dict) -> str:
     rows = [[f["what"], f["engine"], example(f["file"]), " ".join(f["error"].split())[:90]] for f in result["failures"]]
     return "<h3>Crashes and timeouts</h3>\n" + table(["kind", "@engine", "~file", "error"], rows) if rows else ""
@@ -101,47 +107,46 @@ def data(result: dict) -> str:
     rows = []
     for name in ordered(result["totals"]):
         total = result["totals"][name]
-        rows.append([name, number(total["files"]), number(total["values"]) if total["values"] else "not offered",
+        rows.append([name, number(total["files"]), number(total["alone"]), number(total["values"]) if total["values"] else "not offered",
                      number(total["differences"]), number(total["unexplained"])])
     open_groups = [g for g in result["groups"] if not g["explained"]]
     groups = [[number(g["count"]), g["kind"], " / ".join(g["engines"]), g["entity"] or "various", example(g["examples"][0]["file"])] for g in open_groups[:SHOWN]]
     more = f'<p class="note">{len(open_groups) - SHOWN} more groups are in data.json.</p>' if len(open_groups) > SHOWN else ""
     return (f"<p>Schema, entities and attribute values in {number(result['files'])} files, compared with {escape(result['reference'])}. "
             "A difference does not say which side is right.</p>\n"
-            + table(["@engine", ">files", ">values compared", ">differences", ">not yet explained"], rows)
+            + table(["@engine", ">files", ">only it opened", ">values compared", ">differences", ">not yet explained"], rows)
             + explanations(result) + failures(result)
             + ("<h3>Not yet explained</h3>\n" + table([">count", "kind", "@engines", "@entity", "~for example"], groups) + more if groups else ""))
 
 
 def geometry(result: dict) -> str:
     votes, total = result["votes"], sum(result["votes"].values()) or 1
-    labels = {"agree": "every engine agrees", "differs": "one engine has another shape", "missing": "one engine has no shape",
-              "extra": "only a minority has a shape", "no majority": "no majority", "too few engines": "two engines, which differ"}
+    labels = {"agree": "every engine agrees", "majority": "most engines agree", "no majority": "no majority", "too few engines": "two engines, which differ"}
     rows = [[labels[name], number(votes[name]), f"{votes[name] / total:.1%}", votes[name] / total] for name in labels if votes.get(name)]
     alone = {engine: {"missing": 0, "differs": 0, "extra": 0} for engine in result["engines"]}
     for group in result["groups"]:
         if group["kind"] in ("missing", "differs", "extra"):
             for engine in group["engines"]:
                 alone[engine][group["kind"]] += group["count"]
-    silent = sum(g["count"] for g in result["silent_misses"])
+    silent = sum(g["count"] for g in result["groups"] if g["missed"] and g["report"] == "silent")
     bindings = result["bindings"]
     apart = {name: {mode: 0 for mode in bindings["modes"]} for name in bindings["engines"]}
     for group in bindings["groups"]:
-        if group["cause"] is None:
+        if not group["explained"]:
             apart[group["engines"][1]][group["mode"]] += group["count"]
     modes = {"default": "as placed", "origin": "moved near the origin"}
     return (f"<p>One vote per engine on every product in {number(result['files'])} files. A product matches when its bounding box and volume do. "
             "The majority is evidence, not proof.</p>\n"
             + table(["result", ">products", ">share", "|"], rows)
-            + "<h3>Which engine stands alone</h3>\n"
+            + "<h3>Which engine leaves the majority</h3>\n"
             + table(["@engine", ">no shape", ">another shape", ">shape others lack"],
                     [[name, *(number(alone[name][kind]) for kind in ("missing", "differs", "extra"))] for name in ordered(alone)])
             + f"<p>slopifc left out {count(silent, 'product')} that the others draw, without reporting them as incomplete. "
-            f"It returned nothing for {count(len(result['origin_needed']), 'file')} until it was asked to move the model near the origin.</p>\n"
+            f"{count(len(result['not_compared']), 'file')} had fewer than two answers and could not be compared.</p>\n"
             + "<h3>slopifc bindings against each other</h3>\n"
-            + f"<p>Products that differ from {escape(bindings['reference'])}, not counting rounding and products already reported as incomplete.</p>\n"
+            + f"<p>Unexplained differences from {escape(bindings['reference'])} in presence, triangles, bounds or volume. One product can have several.</p>\n"
             + table(["@binding", *(f">{modes[mode]}" for mode in bindings["modes"])], [[name, *map(number, apart[name].values())] for name in ordered(apart)])
-            + explanations(result) + failures(result))
+            + rejected(result) + explanations(result) + failures(result))
 
 
 def ids(result: dict) -> str:

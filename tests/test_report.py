@@ -1,6 +1,6 @@
 from ifc_bench import report
 
-COMMON = {"created": "2026-12-19T05:00:00+00:00", "slopifc": {"commit": "a" * 40, "dirty": True, "tree": "t"}}
+COMMON = {"created": "2026-12-19T05:00:00+00:00", "slopifc": {"commit": "a" * 40, "dirty": True, "tree": "t"}, "complete": True, "failed": False}
 
 
 def test_missing_results_say_which_command_to_run():
