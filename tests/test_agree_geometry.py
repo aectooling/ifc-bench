@@ -124,7 +124,7 @@ def bench(monkeypatch):
 
     def start(answers, entries=()):
         names = list(dict.fromkeys(key[0] for key in answers))
-        chosen = [Engine(n, (), frozenset({"geometry", "origin"}), "python" if agree.is_slopifc(n) else None) for n in names]
+        chosen = [Engine(n, (), frozenset({"geometry"}), "python" if agree.is_slopifc(n) else None) for n in names]
         monkeypatch.setattr(agree_geometry.engines, "select", lambda names, needs: chosen)
         monkeypatch.setattr(agree_geometry, "build", lambda path, chosen: Build(path, {}))
         monkeypatch.setattr(agree.corpus, "models", lambda *a: [Model("c", "m.ifc", Path("m.ifc"), 1)])
@@ -191,18 +191,13 @@ def test_rejecting_a_file_fails_only_for_the_minority(bench):
     assert bench({S: rejects})[0] == 1  # nothing was compared
 
 
-def test_rebased_result_is_used_when_there_is_nothing_else(bench):
-    code, body = bench({S: ok({}), (*S, "--origin"): ok(model()), I: ok(model()), W: ok(model())})
-    assert code == 1 and [e["kind"] for e in body["errors"]] == ["origin"] and body["votes"] == {"agree": 3}
-
-
 def test_bindings_are_one_vote_and_are_compared(bench):
     changed = model()
     nudge(changed)
     wasm = ("slopifc-wasm",)
-    answers = {S: ok(model()), (*S, "--origin"): ok(model()), wasm: ok(model()), (*wasm, "--origin"): ok(model()), I: ok(model())}
+    answers = {S: ok(model()), wasm: ok(model()), I: ok(model())}
     code, body = bench(answers)
     assert code == 0 and body["engines"] == ["slopifc-python", "ifcopenshell"] and body["bindings"]["groups"] == []
-    code, body = bench(answers | {(*wasm, "--origin"): ok(changed)})
+    code, body = bench(answers | {wasm: ok(changed)})
     [group] = body["bindings"]["groups"]
-    assert code == 1 and (group["what"], group["mode"], group["engines"]) == ("bounds", "origin", ["slopifc-python", "slopifc-wasm"])
+    assert code == 1 and (group["what"], group["engines"]) == ("bounds", ["slopifc-python", "slopifc-wasm"])

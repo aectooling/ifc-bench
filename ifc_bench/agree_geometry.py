@@ -1,7 +1,7 @@
 """`bench geometry`: a majority vote between engines on the shape of every product.
 
 All slopifc bindings together have one vote, given by `--binding`. A second section
-compares the bindings with each other, exactly, with and without `--origin`.
+compares the bindings with each other, exactly.
 
 results/geometry.json, besides the fields run.write_result adds:
 
@@ -28,17 +28,14 @@ results/geometry.json, besides the fields run.write_result adds:
                          list was cut short, so this can't be known)
       count, files       how many products, in how many files
       examples           [{file, id, shapes: {engine: {triangles, volume, min, max} or null}}]
-    bindings             {reference, engines, modes: {default|origin: {files, products}}, groups};
-                         groups have kind "binding", the engines [reference, other], and
+    bindings             {reference, engines, products, groups}; `products` is how many the reference
+                         drew; groups have kind "binding", the engines [reference, other], and
       what               open | missing | extra | triangles | bounds | volume
-      mode               default | origin
-      cause              "single precision": bounds or volume differ by no more than two steps of a
+      cause              "single precision": bounds or volume differ by no more than four steps of a
                          32-bit float; "flagged": a binding reported the product as incomplete; or null
       examples           [{file, id, entity, reference, other}]
     not_compared         [{file, errors: {engine: text}}], files with fewer than two answers
-    errors               kind "origin": slopifc returned nothing at all until it was asked to rebase the
-                         model near the origin; that second result was used for the vote. Otherwise
-                         [{kind: "open", engines: [engine], file, error, explained, fails}], an engine
+    errors               [{kind: "open", engines: [engine], file, error, explained, fails}], an engine
                          rejected a file that another one read; slopifc fails unless most rejected it
     explanations, failures, stale, failed    as in agree_data.py
 """
@@ -159,8 +156,9 @@ def compare_bindings(reference: dict, other: dict) -> Iterator[dict]:
             continue
         x, y, z = size(a)
         surface, apart, heavier = 2 * (x * y + y * z + z * x), bounds_apart(a, b), abs(a["volume"] - b["volume"])
-        # Two steps of a 32-bit float at this distance from the origin.
-        step = 2 * 2 ** -23 * max(abs(v) for side in ("min", "max") for v in a[side])
+        # Four steps of a 32-bit float at this distance from the origin: a binding rounds the
+        # vertex, its placement, and the move near the origin and back.
+        step = 4 * 2 ** -23 * max(abs(v) for side in ("min", "max") for v in a[side])
         if a["triangles"] != b["triangles"]:
             yield found("triangles", a["triangles"], b["triangles"])
         if not apart <= BINDING_METRES:  # also true for NaN
@@ -179,17 +177,17 @@ def main(args, path) -> int:
     built = build(path, chosen)
     reviewed = Reviewed.load("geometry")
     groups = Groups(reviewed, ("explained", "kind", "engines", "entity", "missed", "report"))
-    binding_groups = Groups(reviewed, ("explained", "kind", "engines", "what", "mode", "cause"))
+    binding_groups = Groups(reviewed, ("explained", "kind", "engines", "what", "cause"))
 
-    def check_bindings(name: str, mode: str, lead: dict, others: dict[str, dict]) -> None:
+    def check_bindings(name: str, lead: dict, others: dict[str, dict]) -> None:
         for other, result in others.items():
             if failed_hard(lead) or failed_hard(result):
                 continue  # listed under failures
             for difference in compare_bindings(lead, result):
-                difference |= {"kind": "binding", "mode": mode, "file": name, "engines": (bindings[0].name, other)}
+                difference |= {"kind": "binding", "file": name, "engines": (bindings[0].name, other)}
                 difference["explained"] = reviewed.explain(difference)
                 difference["fails"] = not difference["explained"]
-                binding_groups.add(difference, difference["what"], mode, difference["cause"])
+                binding_groups.add(difference, difference["what"], difference["cause"])
 
     def check_votes(name: str, answers: dict[str, dict]) -> Counter:
         products = {kind: set() for kind in ("agree", "majority", "no majority", "too few engines")}
@@ -218,43 +216,25 @@ def main(args, path) -> int:
 
     def one_file(model) -> dict:
         name = f"{model.corpus}/{model.name}"
-        failures, modes, origin_needed = [], {}, False
+        failures = []
 
-        def call(engine, *options) -> dict:
-            result = run.call(engine, built, "geometry", model.path, *options, timeout=args.timeout)
+        def call(engine) -> dict:
+            result = run.call(engine, built, "geometry", model.path, timeout=args.timeout)
             if failed := failure(engine, name, result):
                 failures.append(failed)
             return result
 
         results = {e.name: call(e) for e in chosen}
         if bindings:
-            lead, others = bindings[0], bindings[1:]
-            nothing = results[lead.name]["ok"] and not results[lead.name]["products"]
-            rebasing = [e for e in others if "origin" in e.operations] if "origin" in lead.operations else []
-            rebased = call(lead, "--origin") if rebasing or nothing and "origin" in lead.operations else None
-            origin_needed = bool(nothing and rebased and rebased["ok"] and rebased["products"])
-            if rebasing:
-                modes["origin"] = len(rebased.get("products", ()))
-                check_bindings(name, "origin", rebased, {e.name: call(e, "--origin") for e in rebasing})
-            if others:
-                modes["default"] = len(results[lead.name].get("products", ()))
-                check_bindings(name, "default", results[lead.name], {e.name: results[e.name] for e in others if e in rebasing or not origin_needed})
-            if origin_needed:
-                results[lead.name] = rebased
-                # A binding that can't rebase is compared with the result that votes.
-                check_bindings(name, "default", rebased, {e.name: results[e.name] for e in others if e not in rebasing})
+            check_bindings(name, results[bindings[0].name], {e.name: results[e.name] for e in bindings[1:]})
 
         answers = {e.name: results[e.name] for e in voters if results[e.name]["ok"]}
         refused = {e.name: cut(results[e.name]["error"], 300) for e in voters if not results[e.name]["ok"]}
         soft = {e: text for e, text in refused.items() if not failed_hard(results[e])}
         compared = len(answers) > 1
-        errors = rejections(name, answers, soft)
-        if origin_needed:
-            error = {"kind": "origin", "engines": (lead.name,), "file": name, "error": "returned nothing until asked to move the model near the origin"}
-            explained = reviewed.explain(error)
-            errors.append({**error, "explained": explained, "fails": not explained})
-        return {"votes": check_votes(name, answers) if compared else Counter(), "failures": failures, "modes": modes,
-                "errors": errors,
+        return {"votes": check_votes(name, answers) if compared else Counter(), "failures": failures,
+                "drawn": len(results[bindings[0].name].get("products", ())) if bindings else 0,
+                "errors": rejections(name, answers, soft),
                 "not_compared": [] if compared else [{"file": name, "errors": refused}]}
 
     results = each_file(one_file, args)
@@ -264,12 +244,11 @@ def main(args, path) -> int:
             reviewed.counts[error["explained"]] += 1
     silent = lambda g: g["missed"] and g["report"] == "silent"
     rows = sorted(groups.result(first=lambda g: g["report"] != "silent"), key=lambda g: not silent(g))  # stable
-    modes = {m: {"files": sum(m in r["modes"] for r in results), "products": sum(r["modes"].get(m, 0) for r in results)} for m in ("default", "origin")}
     body = {"engines": [e.name for e in voters], "complete": is_full(args), "files": len(results),
             "votes": dict(sum((r["votes"] for r in results), Counter()).most_common()),
             "groups": rows,
             "bindings": {"reference": bindings[0].name if bindings else None, "engines": [e.name for e in bindings[1:]],
-                         "modes": modes, "groups": binding_groups.result()},
+                         "products": sum(r["drawn"] for r in results), "groups": binding_groups.result()},
             "not_compared": gather("not_compared"),
             "errors": sorted(gather("errors"), key=lambda e: not e["fails"]), "explanations": reviewed.summary(),
             "failures": sorted(gather("failures"), key=lambda f: not f["fails"]), "stale": reviewed.stale() if is_full(args) else []}
@@ -290,12 +269,13 @@ def print_summary(body: dict, reviewed: Reviewed) -> None:
               f"{example['file']} #{example['id']}" + (f" and {group['files'] - 1} more files" if group["files"] > 1 else ""))
     bindings = body["bindings"]
     if bindings["engines"]:
-        counts = ", ".join(f"{mode}: {m['files']:,} files, {m['products']:,} products" for mode, m in bindings["modes"].items())
-        print(f"{', '.join(bindings['engines'])} against {bindings['reference']} ({counts}): {'identical' if not bindings['groups'] else 'different'}")
+        print(f"{', '.join(bindings['engines'])} against {bindings['reference']} ({bindings['products']:,} products): "
+              f"{'identical' if not bindings['groups'] else 'different'}")
         for group in bindings["groups"][:25]:
             example = group["examples"][0]
             state = f"explained by {group['explained']}" if group["explained"] else "FAILS"
-            print(f"  {state} {group['count']:>6,}x {group['what']} {group['engines'][1]} ({group['mode']}): "
+            cause = f" ({group['cause']})" if group["cause"] else ""
+            print(f"  {state} {group['count']:>6,}x {group['what']} {group['engines'][1]}{cause}: "
                   f"{cut(example['reference'], 60)} | {cut(example['other'], 60)}  {example['file']} #{example['id']}")
     for item in body["errors"]:
         print(f"  {'FAILS' if item['fails'] else 'other'} {item['engines'][0]} on {item['file']}: {cut(item['error'], 160)}")

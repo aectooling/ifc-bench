@@ -57,7 +57,8 @@ def data(args):
 
 def geometry(args):
     model = slopifc.open(args.file)
-    options = slopifc.GeometryOptions(diagnostics="best_effort", diagnostic_capacity=4000, coordinate_to_origin=args.origin)
+    options = slopifc.GeometryOptions(diagnostics="best_effort", diagnostic_capacity=4000,
+                                      curve_quality=slopifc.CurveQuality(common.CHORD_ERROR_METRES, common.MAX_ANGLE_RADIANS))
     prepared, ms = common.timed(lambda: model.prepare_geometry(options))
     meshes, names = common.Meshes(), {}
     for index, row in enumerate(prepared.instances.entity_indices):

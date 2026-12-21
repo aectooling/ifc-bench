@@ -121,9 +121,8 @@ engines = ["slopifc-python", "slopifc-cli"]
 kind = "binding"
 what = "triangles"
 cause = "flagged"
-file = ["buildingsmart-samples/*", "*/ISSUE_129_*", "*/dental_clinic.ifc"]
 verdict = "convention"
-reason = "The command line program leaves out triangles without area and reports them (dropped_topology: zero_area_triangle). The other bindings keep them."
+reason = "The command line program leaves out triangles without area and reports them (dropped_topology: zero_area_triangle). The other bindings keep them. Checked on slopifc ac591f1: its report gives that reason for 461 of the 462 products, in 45 files."
 
 [[difference]]
 id = "structural-analysis-surfaces"

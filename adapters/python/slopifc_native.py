@@ -19,7 +19,7 @@ lib.slopifc_native_edit_last_error.restype = c_char_p
 lib.slopifc_geometry_descriptor.restype = c_void_p
 HEADER = [("abi_version", c_uint32), ("descriptor_size", c_uint32), ("reserved", c_uint64)]
 BUILDING, SUBTRACT_OPENINGS, TO_ORIGIN, BOUNDS, NORMALS = 0x08, 0x20, 0x40, 0x80, 0x100
-FLAGS = BUILDING | SUBTRACT_OPENINGS | BOUNDS | NORMALS
+FLAGS = BUILDING | SUBTRACT_OPENINGS | TO_ORIGIN | BOUNDS | NORMALS
 BEST_EFFORT = 1
 
 
@@ -50,6 +50,11 @@ class Entity(ctypes.Structure):
 
 class TypeCount(ctypes.Structure):
     _fields_ = [*HEADER, ("count", c_uint64), ("type_id", c_uint32), ("reserved_type", c_uint32), ("name", Span)]
+
+
+class CurveQuality(ctypes.Structure):
+    _fields_ = [("abi_version", c_uint32), ("descriptor_size", c_uint32), ("chord_error_metres", c_double),
+                ("max_angle_radians", c_double), ("max_segments", c_uint32), ("reserved", c_uint32)]
 
 
 class Render(ctypes.Structure):
@@ -151,9 +156,9 @@ def data(args):
 
 def geometry(args):
     model, prepared, report = open_path(args.file), c_void_p(), c_void_p()
-    flags = FLAGS | (TO_ORIGIN if args.origin else 0)
-    status, ms = common.timed(lambda: lib.slopifc_native_geometry_prepare_reported(
-        model, flags, BEST_EFFORT, c_uint64(4000), 0, None, c_uint64(0), None, byref(prepared), byref(report)))
+    quality = CurveQuality(1, ctypes.sizeof(CurveQuality), common.CHORD_ERROR_METRES, common.MAX_ANGLE_RADIANS, 4096, 0)
+    status, ms = common.timed(lambda: lib.slopifc_native_geometry_prepare_quality(
+        model, FLAGS, BEST_EFFORT, c_uint64(4000), 0, None, c_uint64(0), None, byref(quality), byref(prepared), byref(report)))
     check(status)
     text = Span()
     check(lib.slopifc_native_geometry_report_json(report, byref(text, 0), byref(text, 8)))
@@ -190,7 +195,7 @@ def meshes(model, prepared):
 
 def prepare(model):
     prepared = c_void_p()
-    check(lib.slopifc_native_geometry_prepare(model, FLAGS | TO_ORIGIN, None, byref(prepared)))
+    check(lib.slopifc_native_geometry_prepare(model, FLAGS, None, byref(prepared)))
     return prepared
 
 

@@ -11,7 +11,6 @@ def arguments():
     parser.add_argument("operation", choices=["data", "geometry", "time", "save", "ids"])
     parser.add_argument("file")
     parser.add_argument("--rows", action="store_true")
-    parser.add_argument("--origin", action="store_true")
     parser.add_argument("--what", choices=["open", "extract", "geometry"])
     parser.add_argument("--warm")
     parser.add_argument("--out")
@@ -28,6 +27,10 @@ def run(operations):
         result = {"ok": False, "error": f"{type(error).__name__}: {error}"[:400], **(extra if isinstance(extra, dict) else {})}
     sys.stdout.write("\n@@" + json.dumps(result) + "\n")
     sys.stdout.flush()
+
+
+# Every slopifc adapter asks for this curve sampling, see `geometry` in docs/protocol.md.
+CHORD_ERROR_METRES, MAX_ANGLE_RADIANS = 0.0005, 0.35
 
 
 def timed(work):

@@ -5,7 +5,6 @@ const { values, positionals } = parseArgs({
   allowPositionals: true,
   options: {
     rows: { type: 'boolean', default: false },
-    origin: { type: 'boolean', default: false },
     what: { type: 'string' },
     warm: { type: 'string' },
     out: { type: 'string' },

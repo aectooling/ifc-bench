@@ -70,7 +70,8 @@ async function data(args) {
 
 async function geometry(args) {
   const model = await runtime.open(readFileSync(args.file))
-  const render = { coordinateToOrigin: args.origin, diagnostics: 'best_effort', diagnosticCapacity: 4000 }
+  const curveQuality = { chordErrorMetres: 0.0005, maxAngleRadians: 0.35 } // docs/protocol.md
+  const render = { curveQuality, diagnostics: 'best_effort', diagnosticCapacity: 4000 }
   const [prepared, ms] = await timed(() => model.prepare({ render, metadata: false }))
   const { renderData: d, report } = prepared
   const { geometries: g, instances } = d

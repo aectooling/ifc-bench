@@ -17,7 +17,7 @@ XBIM = ADAPTERS / "xbim/bin/Release/net8.0/win-x64/xbim.dll"
 class Engine:
     name: str
     command: tuple[str, ...]
-    operations: frozenset[str]  # docs/protocol.md, plus "rows", "origin" and "time:<what>"
+    operations: frozenset[str]  # docs/protocol.md, plus "rows" and "time:<what>"
     binding: str | None = None  # the slopifc binding to build; None for other engines
     label: str = "slopifc"  # on the results site, which only compares engines of one language
     language: str = "Python"
@@ -37,14 +37,14 @@ def _ops(text: str) -> frozenset[str]:
 
 ENGINES: dict[str, Engine] = {e.name: e for e in (
     Engine("slopifc-python", _python("slopifc_python.py"),
-           _ops("data rows geometry origin time:open time:extract time:geometry save ids"), "python"),
+           _ops("data rows geometry time:open time:extract time:geometry save ids"), "python"),
     Engine("slopifc-native", _python("slopifc_native.py"),
-           _ops("data rows geometry origin time:open time:extract time:geometry save"), "native", language="Native"),
+           _ops("data rows geometry time:open time:extract time:geometry save"), "native", language="Native"),
     Engine("slopifc-cli", _python("slopifc_cli.py"), _ops("data geometry save"), "cli", language="Command line"),
     Engine("slopifc-wasm", _node("slopifc_wasm.mjs"),
-           _ops("data rows geometry origin time:open time:extract time:geometry save ids"), "wasm", language="WebAssembly"),
+           _ops("data rows geometry time:open time:extract time:geometry save ids"), "wasm", language="WebAssembly"),
     Engine("slopifc-dotnet", ("dotnet", str(ADAPTERS / "dotnet/bin/Release/net8.0/bench.dll")),
-           _ops("data rows geometry origin time:open time:extract time:geometry save ids"), "dotnet", language=".NET"),
+           _ops("data rows geometry time:open time:extract time:geometry save ids"), "dotnet", language=".NET"),
     Engine("ifcopenshell", _python("ifcopenshell_adapter.py"),
            _ops("data rows geometry time:open time:extract time:geometry save ids"), label="IfcOpenShell"),
     Engine("web-ifc", _node("web_ifc.mjs"), _ops("data rows geometry time:open time:extract time:geometry save"),

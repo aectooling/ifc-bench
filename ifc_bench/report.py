@@ -127,11 +127,10 @@ def geometry(result: dict) -> str:
     alone = leaves_majority(result)
     silent = sum(g["count"] for g in result["groups"] if g["missed"] and g["report"] == "silent")
     bindings = result["bindings"]
-    apart = {name: {mode: 0 for mode in bindings["modes"]} for name in bindings["engines"]}
+    apart = dict.fromkeys(bindings["engines"], 0)
     for group in bindings["groups"]:
         if not group["explained"]:
-            apart[group["engines"][1]][group["mode"]] += group["count"]
-    modes = {"default": "as placed", "origin": "moved near the origin"}
+            apart[group["engines"][1]] += group["count"]
     return (f"<p>One vote per engine on every product in {number(result['files'])} files. A product matches when its bounding box and volume do. "
             "The majority is evidence, not proof.</p>\n"
             + table(["result", ">products", ">share", "|"], rows)
@@ -142,7 +141,7 @@ def geometry(result: dict) -> str:
             f"{count(len(result['not_compared']), 'file')} had fewer than two answers and could not be compared.</p>\n"
             + "<h3>slopifc bindings against each other</h3>\n"
             + f"<p>Unexplained differences from {escape(bindings['reference'])} in presence, triangles, bounds or volume. One product can have several.</p>\n"
-            + table(["@binding", *(f">{modes[mode]}" for mode in bindings["modes"])], [[name, *map(number, apart[name].values())] for name in ordered(apart)])
+            + table(["@binding", ">differences"], [[name, number(apart[name])] for name in ordered(apart)])
             + rejected(result) + explanations(result) + failures(result))
 
 

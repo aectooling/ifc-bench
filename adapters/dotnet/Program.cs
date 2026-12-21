@@ -7,7 +7,7 @@ using SlopIfc;
 
 var options = new Dictionary<string, string>();
 for (var i = 2; i < args.Length; i++)
-    options[args[i]] = args[i] is "--rows" or "--origin" ? "" : args[++i];
+    options[args[i]] = args[i] is "--rows" ? "" : args[++i];
 var file = args[1];
 GeometrySnapshot? scene = null; // filled by Time
 
@@ -95,7 +95,7 @@ object Geometry()
     var watch = Stopwatch.StartNew();
     using var prepared = model.PrepareGeometry(new()
     {
-        CoordinateToOrigin = options.ContainsKey("--origin"),
+        CurveQuality = new() { ChordErrorMetres = 0.0005, MaxAngleRadians = 0.35 }, // docs/protocol.md
         Diagnostics = GeometryDiagnosticMode.BestEffort,
         DiagnosticCapacity = 4000,
     });

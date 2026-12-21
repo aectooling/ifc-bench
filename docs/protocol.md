@@ -53,7 +53,7 @@ every attribute of every entity, in schema order:
 Report what the library returns. If it returns a boolean as the string `T`, send
 `["s", "T"]`; `differences.toml` is where conventions are reconciled.
 
-### `geometry <file> [--origin]`
+### `geometry <file>`
 
 World coordinates, **metres, Z up**, openings subtracted, default tessellation.
 
@@ -68,8 +68,14 @@ World coordinates, **metres, Z up**, openings subtracted, default tessellation.
 meshes; a closed product may arrive as several open meshes. A reflected placement
 must not turn a volume negative. `min` and `max` cover vertices used by triangles. `flagged` lists products
 the library itself reported as partial, failed or skipped (`null` if it has
-no complete list). `--origin` asks for coordinates rebased near the origin and then
-restored to world; only adapters with the `origin` capability receive it.
+no complete list).
+
+If the library can move a model that lies far from the origin while it works, let it,
+and still return world coordinates.
+
+The slopifc bindings are also compared with each other, exactly, and their own defaults
+for sampling curves differ. So every slopifc adapter asks for the same sampling, the
+Python default: a chord error of 0.5 mm and at most 0.35 radians per segment.
 
 ### `time <file> --what open|extract|geometry --warm <small file>`
 

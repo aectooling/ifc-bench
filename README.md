@@ -93,7 +93,9 @@ wrong is never listed there, so it fails until it is fixed.
 
 **Geometry.** No engine is treated as the right answer. slopifc, IfcOpenShell,
 web-ifc, ifc-lite and xBIM have one vote each per product, so a difference shows which
-engine stands alone. A majority is evidence, not proof.
+engine stands alone. A majority is evidence, not proof. The slopifc bindings must also
+give each other the same triangles, so all of them are asked for the same curve sampling
+(the Python default), not each binding's own.
 
 **IDS.** The expected verdict comes from the buildingSMART test suite itself.
 

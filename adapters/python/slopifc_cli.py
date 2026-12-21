@@ -4,7 +4,6 @@ What the CLI can't do, so `slopifc-cli` doesn't list it:
 - rows: its JSON export writes the real 3. and the integer 3 both as `3`.
 - time: a process has no separate open, extract and geometry to time. The `ms` of
   `geometry` is the whole conversion: start, parse, tessellate, write the OBJ.
-- origin: the OBJ is always in model coordinates.
 - ids: there is no command for it.
 
 The JSON export gives each entity's type but not its supertypes, so `data` takes
@@ -57,7 +56,9 @@ def geometry(args):
     with tempfile.TemporaryDirectory() as folder:
         output, report = Path(folder) / "model.obj", Path(folder) / "report.json"
         _, ms = common.timed(lambda: cli("convert", args.file, "--output", output, "--geometry-report", report,
-                                         "--geometry-mode", "best_effort", "--diagnostic-capacity", 4000))
+                                         "--geometry-mode", "best_effort", "--diagnostic-capacity", 4000,
+                                         "--curve-chord-error-metres", common.CHORD_ERROR_METRES,
+                                         "--curve-max-angle-radians", common.MAX_ANGLE_RADIANS))
         products = read_obj(output)
         report = json.loads(report.read_text(encoding="utf-8"))
     flagged = sorted({int(record["product_id"]) for record in report["records"]})
